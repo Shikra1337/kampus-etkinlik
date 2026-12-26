@@ -29,3 +29,8 @@ jobs:
         env:
           TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       - run: npm run build
+      # Yalnızca test veritabanını görür. Site bir önceki adımda derlendi.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:tarayici
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}

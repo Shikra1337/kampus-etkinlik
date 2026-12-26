@@ -260,14 +260,14 @@ Neon'da geliştirme, test ve yayın veritabanları, Drizzle ve ilk migration. Ba
 - Migration başarısız olursa derleme durur ve eski site yayında kalır.
 - Migration çalışırken eski site hâlâ açıktır. Bu yüzden değişiklikler eski kodu bozmamalıdır: önce yeni alan eklenir, kullanılmayan alan daha sonraki bir PR'da silinir.
 
-- [ ] Test: migration boş veritabanında çalışır.
-- [ ] Test: geliştirme bağlantısı ya da adı `_test` ile bitmeyen bir veritabanı verilince testler başlamaz.
-- [ ] Test: Production dışındaki derleme migration çalıştırmaz.
-- [ ] Kanıt: Vercel'de yayın bağlantısı yalnızca Production ortamında tanımlıdır (değerler gösterilmez).
-- [ ] Kanıt: merge sonrası Production derleme kaydında migration'ın çalıştığı görünür.
-- [ ] Test: bir transaction `FOR UPDATE` ile satırı kilitler, ikincisi onu bekler.
-- [ ] Kanıt: sunucu yayında gerçekten Frankfurt'ta çalışır. Veritabanına bağlanan sayfanın yanıtındaki `x-vercel-id` başlığında, isteği karşılayan ilk bölgeye değil, kodun çalıştığı ikinci bölgeye bakılır: `fra1` olmalıdır.
-- [ ] Sen: yayındaki sitede "veritabanı bağlı" yazısını görürsün (1.3'te kaldırılır).
+- [x] Test: migration boş veritabanında çalışır.
+- [x] Test: geliştirme bağlantısı ya da adı `_test` ile bitmeyen bir veritabanı verilince testler başlamaz.
+- [x] Test: Production dışındaki derleme migration çalıştırmaz.
+- [x] Kanıt: Vercel'de yayın bağlantısı yalnızca Production ortamında tanımlıdır (değerler gösterilmez).
+- [x] Kanıt: merge sonrası Production derleme kaydında migration'ın çalıştığı görünür.
+- [x] Test: bir transaction `FOR UPDATE` ile satırı kilitler, ikincisi onu bekler.
+- [x] Kanıt: sunucu yayında gerçekten Frankfurt'ta çalışır. Veritabanına bağlanan sayfanın yanıtındaki `x-vercel-id` başlığında, isteği karşılayan ilk bölgeye değil, kodun çalıştığı ikinci bölgeye bakılır: `fra1` olmalıdır.
+- [x] Sen: yayındaki sitede "veritabanı bağlı" yazısını görürsün (1.3'te kaldırılır).
 
 #### 1.3 Google ile giriş ve basit gizlilik sayfası
 Google giriş ayarı yalnızca test kullanıcılarına değil herkese açılır. İletişim e-postası için ayrı bir adres kullanılması önerilir.

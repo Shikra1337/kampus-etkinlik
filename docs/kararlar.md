@@ -90,6 +90,21 @@ Testler veri ekleyip siliyor. Geliştirme verisini bozmamaları için yalnızca 
 **Uygulamada test girişi yok.**
 "Yayında kapalı" bir giriş adresi, yanlış bir ayarla açılabilirdi. Oturumu test kodu kendi veritabanında açtığı için yayında kapatılacak bir şey kalmıyor.
 
+**Better Auth'un yalnızca Google dönüş adresi dışarı açıktır.**
+Kütüphane profil değiştirme gibi hazır adreslerle geliyor. Açık olsalardı kendi kurallarımızın çevresinden dolaşılabilirdi. Giriş ve çıkış bizim kodumuzdan geçiyor.
+
+**Google'ın verdiği anahtarlar saklanmaz.**
+Google adına bir işlem yapmıyoruz. Saklamadığımız anahtar çalınamaz.
+
+**Oturum 30 gün sürer ve uzamaz.**
+Sayfa açılırken çerez yenilenemiyor. Uzatmaya çalışmak yerine ayda bir yeniden giriliyor.
+
+**İletişim e-postası `CONTACT_EMAIL` ayarından okunur (koda yazılmaz).**
+Depo herkese açık. Adres yalnızca gizlilik sayfasında görünür ve kod değişmeden değiştirilebilir.
+
+**Önizlemelerde Google girişi yoktur.**
+Önizleme adresi her branch'te değişiyor, Google ise adresin tamamını önceden istiyor. Telefonda denemek için 4.2'de sabit `test` adresi geliyor.
+
 **Yayın migration'ı Production derlemesinde çalışır (elle değil).**
 Unutulmaz ve yayın bağlantısını bilgisayarda tutmak gerekmez. Migration başarısız olursa yeni site yayına çıkmaz.
 

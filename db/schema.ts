@@ -1,2 +1,71 @@
 // Tablolar gerektikleri adımda buraya eklenir (SPEC.md, "Tablolar").
-export {};
+import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+const zaman = (ad: string) => timestamp(ad, { withTimezone: true });
+
+// Aşağıdaki dört tablonun alanlarını Better Auth belirler, adları bu yüzden İngilizcedir.
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: zaman("created_at").notNull().defaultNow(),
+  updatedAt: zaman("updated_at").notNull().defaultNow(),
+  // Bizim alanımız: 1 yıl girilmeyen hesabı bulmak için (SPEC.md, "Veri ve gizlilik").
+  lastLoginAt: zaman("last_login_at").notNull().defaultNow(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull().unique(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: zaman("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: zaman("created_at").notNull().defaultNow(),
+    updatedAt: zaman("updated_at").notNull().defaultNow(),
+  },
+  (tablo) => [index("session_user_id_idx").on(tablo.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Better Auth bu alanları bekler. Google anahtarlarını saklamadığımız için boş kalırlar.
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: zaman("access_token_expires_at"),
+    refreshTokenExpiresAt: zaman("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: zaman("created_at").notNull().defaultNow(),
+    updatedAt: zaman("updated_at").notNull().defaultNow(),
+  },
+  (tablo) => [index("account_user_id_idx").on(tablo.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: zaman("expires_at").notNull(),
+    createdAt: zaman("created_at").notNull().defaultNow(),
+    updatedAt: zaman("updated_at").notNull().defaultNow(),
+  },
+  (tablo) => [index("verification_identifier_idx").on(tablo.identifier)],
+);
