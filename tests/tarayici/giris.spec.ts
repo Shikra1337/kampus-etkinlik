@@ -88,7 +88,8 @@ test("Google dışında giriş yolu yoktur", async ({ page, request }) => {
 });
 
 test("Google'dan hatayla dönünce sayfa bunu söyler", async ({ page }) => {
-  await page.goto("/api/auth/callback/google?error=access_denied&state=uydurma");
-  await expect(page).toHaveURL(/\/giris\?/);
+  const yanit = await page.goto("/api/auth/callback/google?error=access_denied&state=uydurma");
+  const ozet = `${yanit!.status()} ${(await yanit!.text()).slice(0, 500)}`;
+  expect(new URL(page.url()).pathname, ozet).toBe("/giris");
   await expect(page.getByText("Giriş tamamlanamadı")).toBeVisible();
 });

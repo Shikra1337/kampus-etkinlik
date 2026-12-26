@@ -25,6 +25,7 @@ export default defineConfig({
     // Açık bir site varsa kullanılmaz: o site geliştirme veritabanına bağlı olabilir.
     reuseExistingServer: false,
     timeout: 120_000,
+    stdout: process.env.CI ? "pipe" : "ignore",
     // Next, burada verilen değerleri .env.local'dekilerle değiştirmez.
     env: siteOrtami(testAyari(process.env.TEST_GIRIS_ANAHTARI), adres),
   },
