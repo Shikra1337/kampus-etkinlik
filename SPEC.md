@@ -29,11 +29,13 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 2. Merge, GitHub'da PR ile yapılır. İki şartı vardır: testler PR'da yeşildir, proje sahibi deneyip onaylamıştır. 1.1'de GitHub Actions henüz olmadığı için derlemenin geçmesi yeterlidir.
    - Deneme merge'den önce bilgisayarda, 4.2'den sonra gerekirse `test` adresinde yapılır. Listelerde "yayında" yazan maddeler merge'den sonra denenir.
 3. Kod yazarken yalnızca proje sahibinin vermesi gereken bir karar varsa durulur.
-4. Sitede görünen her adımın sonunda `/verify` ile denenir ve kanıt (ekran görüntüsü veya çıktı) gösterilir.
+4. Sitede görünen her adımın sonunda Claude siteyi bilgisayarda çalıştırır (`npm run build`, sonra `npm run start`), değişen sayfayı tarayıcıda dener ve kanıt (ekran görüntüsü veya çıktı) gösterir.
+   - `/verify` bunun yerine geçmez: Claude onu çağıramaz, yalnızca proje sahibi yazınca çalışır. İsteyen ek kontrol için yazabilir.
 5. Adım sonunda yapılan iş kısa ve basit anlatılır, bakılacak en önemli 2-3 dosya nedeniyle gösterilir.
 6. **2.1, 3.1, 4.1 ve 5.1** başlarken "`/effort high` yaz" diye hatırlatılır. Bitince merge'den önce commit atılır ve "yeni oturumda `/code-review` çalıştır" diye hatırlatılır.
 7. Şifre ve anahtarlar sohbette istenmez. Proje sahibi bunları `.env.local` dosyasına ve Vercel ayarlarına kendisi girer. Her commit'ten önce `.env.local` dosyasının git dışında olduğu kontrol edilir.
 8. `test` branch'i 4.2'de kurulur. Yalnızca telefonda deneme içindir, geliştirme veritabanını kullanır ve `main`'e merge edilmez.
+9. Her adım, önceki adımın kutularını işaretler. "Sen" ve "yayında" maddeleri ancak merge sırasında ya da sonrasında tamamlandığı için adım kendi kutularını işaretlemez.
 
 ---
 
@@ -223,9 +225,9 @@ Her adımın listesi tamamlanınca "bitti" sayılır. **Test** otomatik kontrold
 #### 1.1 Boş site yayında
 Next.js projesi, herkese açık GitHub deposu ve Vercel bağlantısı. Başka hiçbir şey eklenmez. Klasör boş olmadığı için proje geçici klasörde oluşturulup taşınabilir; `SPEC.md`, `docs/` ve `.claude/` korunur.
 
-- [ ] Test: `npm run build` hatasız biter.
-- [ ] `.env.local` git tarafından yok sayılır.
-- [ ] Sen: yayındaki adresi telefonda açarsın.
+- [x] Test: `npm run build` hatasız biter.
+- [x] `.env.local` git tarafından yok sayılır.
+- [x] Sen: yayındaki adresi telefonda açarsın.
 
 #### 1.1b Çalışma düzeni
 - Kısa `CLAUDE.md`: `@AGENTS.md`, komutlar, çalışma kuralları, "önce `SPEC.md`'de ilgili adımı oku".
@@ -264,6 +266,7 @@ Neon'da geliştirme, test ve yayın veritabanları, Drizzle ve ilk migration. Ba
 - [ ] Kanıt: Vercel'de yayın bağlantısı yalnızca Production ortamında tanımlıdır (değerler gösterilmez).
 - [ ] Kanıt: merge sonrası Production derleme kaydında migration'ın çalıştığı görünür.
 - [ ] Test: bir transaction `FOR UPDATE` ile satırı kilitler, ikincisi onu bekler.
+- [ ] Kanıt: sunucu yayında gerçekten Frankfurt'ta çalışır. Veritabanına bağlanan sayfanın yanıtındaki `x-vercel-id` başlığında, isteği karşılayan ilk bölgeye değil, kodun çalıştığı ikinci bölgeye bakılır: `fra1` olmalıdır.
 - [ ] Sen: yayındaki sitede "veritabanı bağlı" yazısını görürsün (1.3'te kaldırılır).
 
 #### 1.3 Google ile giriş ve basit gizlilik sayfası
