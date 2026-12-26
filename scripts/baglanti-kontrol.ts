@@ -1,10 +1,12 @@
-// .env.local içindeki adresleri değerlerini yazmadan kontrol eder.
+// Adresleri değerlerini yazmadan kontrol eder.
+// Normalde .env.local'e bakar. "prod" ile çağrılınca yayın adresini girdiden okur:
+// değer dosyaya ya da komut geçmişine yazılmaz.
+import { readFileSync } from "node:fs";
 import type { Pool } from "@neondatabase/serverless";
 import { ayniVeritabani, guvenliHata, veritabaniAdi } from "../db/adres.ts";
 import { havuzAc } from "../db/havuz.ts";
 
-async function kontrol(ad: string, ek: string): Promise<boolean> {
-  const adres = process.env[ad];
+async function kontrol(ad: string, ek: string, adres = process.env[ad]): Promise<boolean> {
   if (!adres) {
     console.log(`YOK    ${ad}: tanımlı değil`);
     return false;
@@ -25,13 +27,21 @@ async function kontrol(ad: string, ek: string): Promise<boolean> {
   }
 }
 
-const sonuclar = await Promise.all([
-  kontrol("DATABASE_URL", "_dev"),
-  kontrol("TEST_DATABASE_URL", "_test"),
-]);
-const { DATABASE_URL: gelistirme, TEST_DATABASE_URL: test } = process.env;
-if (sonuclar.every(Boolean) && ayniVeritabani(gelistirme!, test!)) {
-  console.log("HATA   İki adres aynı veritabanını gösteriyor");
-  sonuclar.push(false);
+async function dosyayiKontrolEt(): Promise<boolean> {
+  const sonuclar = await Promise.all([
+    kontrol("DATABASE_URL", "_dev"),
+    kontrol("TEST_DATABASE_URL", "_test"),
+  ]);
+  if (!sonuclar.every(Boolean)) return false;
+  if (ayniVeritabani(process.env.DATABASE_URL!, process.env.TEST_DATABASE_URL!)) {
+    console.log("HATA   İki adres aynı veritabanını gösteriyor");
+    return false;
+  }
+  return true;
 }
-process.exitCode = sonuclar.every(Boolean) ? 0 : 1;
+
+const tamam =
+  process.argv[2] === "prod"
+    ? await kontrol("Yayın adresi", "_prod", readFileSync(0, "utf8").trim())
+    : await dosyayiKontrolEt();
+process.exitCode = tamam ? 0 : 1;
