@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { girisGerekli } from "../../giris/oturum.ts";
+import { adDegistir } from "../ad-eylemleri.ts";
+import { AdFormu } from "../ad-formu.tsx";
 import { cikisYap } from "../giris/eylemler.ts";
 
 export const metadata: Metadata = { title: "Profil | Kampüs Etkinlik" };
@@ -26,10 +28,10 @@ export default async function ProfilSayfasi() {
           className="rounded-full"
         />
       )}
-      <div>
-        <p className="font-medium">{kisi.ad}</p>
-        <p className="text-gray-600">{kisi.eposta}</p>
-      </div>
+      <p className="text-gray-600">{kisi.eposta}</p>
+      <AdFormu eylem={adDegistir} ilkAd={kisi.ad} dugme="Kaydet">
+        Bilet, kaydolduğun andaki adını saklar. Adını değiştirmen mevcut biletlerini etkilemez.
+      </AdFormu>
       <form action={cikisYap}>
         <button className="cursor-pointer rounded-md border border-gray-400 px-4 py-2 hover:bg-gray-50">
           Çıkış yap

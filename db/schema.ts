@@ -13,6 +13,8 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: zaman("created_at").notNull().defaultNow(),
   updatedAt: zaman("updated_at").notNull().defaultNow(),
+  // Bizim alanımız: kişinin onayladığı ad. Boşsa ad henüz onaylanmamıştır. `name` Google'dan gelen addır.
+  confirmedName: text("confirmed_name"),
   // Bizim alanımız: 1 yıl girilmeyen hesabı bulmak için (SPEC.md, "Veri ve gizlilik").
   lastLoginAt: zaman("last_login_at").notNull().defaultNow(),
 });

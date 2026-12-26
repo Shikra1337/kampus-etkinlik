@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { guvenliDonus } from "../../giris/donus.ts";
+import { adOnayiYolu, girisYolu, guvenliDonus } from "../../giris/donus.ts";
 import { getGiris } from "../../giris/index.ts";
 
 export async function googleIleGir(form: FormData) {
@@ -10,8 +10,9 @@ export async function googleIleGir(form: FormData) {
   const sonuc = await getGiris()?.api.signInSocial({
     body: {
       provider: "google",
-      callbackURL: donus,
-      errorCallbackURL: `/giris?donus=${encodeURIComponent(donus)}`,
+      // Adı zaten onaylı kişi orada beklemeden dönüş adresine geçer.
+      callbackURL: adOnayiYolu(donus),
+      errorCallbackURL: girisYolu(donus),
     },
     headers: await headers(),
   });

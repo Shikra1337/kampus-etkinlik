@@ -21,6 +21,10 @@ export default function GizlilikSayfasi() {
           hesap numaran. Seni tanımak ve hesabını göstermek için kullanılır.
         </li>
         <li>
+          <strong>Onayladığın ad:</strong> ilk girişte onayladığın, profilinden değiştirebildiğin
+          ad soyad. Kapıda kimliğinle karşılaştırılabilir.
+        </li>
+        <li>
           <strong>Oturum:</strong> giriş zamanın, IP adresin ve tarayıcı bilgin. Oturumunu açık
           tutmak ve kötüye kullanımı fark etmek için kullanılır.
         </li>
