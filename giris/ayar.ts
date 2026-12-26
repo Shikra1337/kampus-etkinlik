@@ -31,6 +31,14 @@ export function girisSorunlari(ortam: Ortam): string[] {
   });
 }
 
+/** Gizlilik sayfasındaki iletişim adresi. Tanımlı değilse ya da biçimi bozuksa null döner. */
+export function iletisimEpostasi(ortam: Ortam): string | null {
+  const deger = ortam.CONTACT_EMAIL ?? "";
+  return /^[^\s@<>?&]+@[^\s@<>?&]+\.[^\s@<>?&]+$/.test(deger) ? deger : null;
+}
+
+export const ILETISIM_SORUNU = "CONTACT_EMAIL: tanımlı değil ya da e-posta biçiminde değil";
+
 export type GirisAyari = {
   adres: string;
   anahtar: string;
@@ -70,7 +78,8 @@ export async function googleIstemcisiDogruMu(ayar: GirisAyari): Promise<boolean>
 }
 
 /**
- * Vercel derlemesinden önce çalışır. Yayında dört ayar da doğru olmalıdır, önizlemede hiçbiri olmamalıdır.
+ * Vercel derlemesinden önce çalışır. Yayında giriş ayarları ve iletişim adresi doğru olmalıdır,
+ * önizlemede giriş ayarı bulunmamalıdır.
  * Hata derlemeyi durdurur, eski site yayında kalır.
  */
 export async function girisDerlemeDenetimi(
@@ -88,6 +97,7 @@ export async function girisDerlemeDenetimi(
   if (ortam.BETTER_AUTH_URL && !ortam.BETTER_AUTH_URL.startsWith("https://")) {
     sorunlar.push("BETTER_AUTH_URL: yayında https:// ile başlamalı");
   }
+  if (!iletisimEpostasi(ortam)) sorunlar.push(ILETISIM_SORUNU);
   if (sorunlar.length > 0) throw new Error(`Giriş ayarları hatalı:\n${sorunlar.join("\n")}`);
   if (!(await dogruMu(girisAyari(ortam)!))) {
     throw new Error("Google, GOOGLE_CLIENT_ID ile GOOGLE_CLIENT_SECRET çiftini kabul etmedi.");

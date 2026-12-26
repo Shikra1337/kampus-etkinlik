@@ -13,9 +13,9 @@ npm run dev
 
 Sonra <http://localhost:3000> adresini aç.
 
-## Google ile giriş
+## Google ile giriş ve iletişim adresi
 
-`.env.local` dosyasında dört ayar daha durur. Yayının ayarları farklıdır ve yalnızca Vercel'in Production ortamındadır.
+`.env.local` dosyasında beş ayar daha durur. Yayının ayarları farklıdır ve yalnızca Vercel'in Production ortamındadır.
 
 | Ad | Bilgisayardaki değer |
 |---|---|
@@ -23,6 +23,7 @@ Sonra <http://localhost:3000> adresini aç.
 | `BETTER_AUTH_SECRET` | Rastgele, en az 32 karakter |
 | `GOOGLE_CLIENT_ID` | Geliştirme istemcisinin kimliği |
 | `GOOGLE_CLIENT_SECRET` | Geliştirme istemcisinin gizli anahtarı |
+| `CONTACT_EMAIL` | Gizlilik sayfasında görünen e-posta. Koda, dokümanlara ve commit'lere yazılmaz |
 
 - `npm run giris:kontrol`: ayarları değerlerini göstermeden kontrol eder
 - Vercel önizlemelerinde giriş kapalıdır.

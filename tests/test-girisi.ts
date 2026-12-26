@@ -12,6 +12,7 @@ import { girisSecenekleri } from "../giris/kur.ts";
 type Ortam = Record<string, string | undefined>;
 
 export const TEST_SITESI = "http://localhost:3100";
+export const TEST_ILETISIM = "iletisim@test.invalid";
 
 /** Google'a ait olmayan, yalnızca biçimi doğru değerler. Anahtar her test çalışmasında rastgeledir. */
 export function testAyari(anahtar = randomBytes(32).toString("hex"), adres = TEST_SITESI): GirisAyari {
@@ -61,5 +62,6 @@ export function siteOrtami(ayar: GirisAyari, veritabani: string) {
     BETTER_AUTH_SECRET: ayar.anahtar,
     GOOGLE_CLIENT_ID: ayar.googleId,
     GOOGLE_CLIENT_SECRET: ayar.googleGizli,
+    CONTACT_EMAIL: TEST_ILETISIM,
   };
 }

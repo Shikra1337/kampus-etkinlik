@@ -15,7 +15,7 @@ Başlamadan önce `SPEC.md`'de ilgili adımı oku. Yalnızca o adımı yap, sonr
 - `npm run db:generate`: `db/schema.ts` değişince migration dosyası üretir
 - `npm run db:migrate`: migration'ı geliştirme veritabanında çalıştırır
 - `npm run db:kontrol`: veritabanı adreslerini değerlerini göstermeden kontrol eder
-- `npm run giris:kontrol`: Google giriş ayarlarını değerlerini göstermeden kontrol eder
+- `npm run giris:kontrol`: Google giriş ayarlarını ve `CONTACT_EMAIL`'i değerlerini göstermeden kontrol eder
 
 ## Çalışma kuralları
 

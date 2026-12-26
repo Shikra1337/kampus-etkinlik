@@ -1,7 +1,7 @@
 import { expect, test as temel } from "@playwright/test";
 import { like } from "drizzle-orm";
 import { verification } from "../../db/schema.ts";
-import { testAyari, testGirisi } from "../test-girisi.ts";
+import { TEST_ILETISIM, testAyari, testGirisi } from "../test-girisi.ts";
 
 const test = temel.extend<object, { t: Awaited<ReturnType<typeof testGirisi>> }>({
   t: [
@@ -85,6 +85,15 @@ test("Google dışında giriş yolu yoktur", async ({ page, request }) => {
   for (const yol of ["sign-in/email", "sign-up/email", "update-user", "get-session"]) {
     expect((await request.post(`/api/auth/${yol}`, { data })).status(), yol).toBe(404);
   }
+});
+
+test("gizlilik sayfası iletişim adresini CONTACT_EMAIL ayarından gösterir", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Gizlilik" }).click();
+  await expect(page.getByRole("link", { name: TEST_ILETISIM })).toHaveAttribute(
+    "href",
+    `mailto:${TEST_ILETISIM}`,
+  );
 });
 
 test("Google'dan hatayla dönünce sayfa bunu söyler", async ({ page }) => {

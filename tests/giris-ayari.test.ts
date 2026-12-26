@@ -7,7 +7,7 @@ const TAM = {
   GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "GOCSPX-cokgizlideger",
 };
-const YAYIN = { ...TAM, VERCEL_ENV: "production" };
+const YAYIN = { ...TAM, CONTACT_EMAIL: "iletisim@test.invalid", VERCEL_ENV: "production" };
 
 test("ayarlar tamsa giriş açıktır, biri eksikse kapalıdır", () => {
   expect(girisAyari(TAM)).not.toBeNull();
@@ -35,9 +35,18 @@ test("yayın derlemesi doğru ayarlarla devam eder", async () => {
 test.each([
   ["eksik ayar", { GOOGLE_CLIENT_SECRET: undefined }, true],
   ["http adresi", { BETTER_AUTH_URL: "http://localhost:3000" }, true],
+  ["eksik iletişim adresi", { CONTACT_EMAIL: undefined }, true],
   ["Google'ın reddettiği çift", {}, false],
 ])("yayın derlemesi durur: %s", async (_ad, fark, google) => {
   await expect(girisDerlemeDenetimi({ ...YAYIN, ...fark }, async () => google)).rejects.toThrow();
+});
+
+test("bozuk iletişim adresi kabul edilmez, hata mesajı onu yazmaz", async () => {
+  for (const CONTACT_EMAIL of ["cokgizlideger", "a@b", "a b@test.invalid", "a@test.invalid?bcc=b"]) {
+    const hata = await girisDerlemeDenetimi({ ...YAYIN, CONTACT_EMAIL }, async () => true).catch(String);
+    expect(hata).toContain("CONTACT_EMAIL");
+    expect(hata).not.toContain(CONTACT_EMAIL);
+  }
 });
 
 test("önizlemede giriş ayarı bulunursa derleme durur, yoksa giriş kapalıdır", async () => {

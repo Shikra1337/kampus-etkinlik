@@ -99,6 +99,9 @@ Google adına bir işlem yapmıyoruz. Saklamadığımız anahtar çalınamaz.
 **Oturum 30 gün sürer ve uzamaz.**
 Sayfa açılırken çerez yenilenemiyor. Uzatmaya çalışmak yerine ayda bir yeniden giriliyor.
 
+**İletişim e-postası `CONTACT_EMAIL` ayarından okunur (koda yazılmaz).**
+Depo herkese açık. Adres yalnızca gizlilik sayfasında görünür ve kod değişmeden değiştirilebilir.
+
 **Önizlemelerde Google girişi yoktur.**
 Önizleme adresi her branch'te değişiyor, Google ise adresin tamamını önceden istiyor. Telefonda denemek için 4.2'de sabit `test` adresi geliyor.
 

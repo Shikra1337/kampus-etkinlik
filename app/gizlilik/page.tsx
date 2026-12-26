@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ILETISIM_EPOSTASI } from "../iletisim.ts";
+import { Suspense } from "react";
+import { Iletisim } from "./iletisim.tsx";
 
 export const metadata: Metadata = { title: "Gizlilik | Kampüs Etkinlik" };
 
@@ -46,13 +47,9 @@ export default function GizlilikSayfasi() {
       </ul>
 
       <h2>Silme isteği ve iletişim</h2>
-      <p>
-        Hesabının silinmesini istemek, uygunsuz bir içeriği bildirmek ya da soru sormak için{" "}
-        <a href={`mailto:${ILETISIM_EPOSTASI}`} className="underline">
-          {ILETISIM_EPOSTASI}
-        </a>{" "}
-        adresine yaz.
-      </p>
+      <Suspense fallback={<p>…</p>}>
+        <Iletisim />
+      </Suspense>
       <Link href="/" className="underline">
         Ana sayfa
       </Link>
