@@ -1,0 +1,434 @@
+# Kampüs Etkinlik Platformu
+
+Kulüpler etkinlik açar, öğrenciler kontenjana kaydolup QR bilet alır, bilet kapıda okutulur.
+
+**Hedef:** Arkadaşlarla denenecek, yayında çalışan küçük bir ilk sürüm (MVP).
+Arayüz Türkçe, sade ve mobil öncelikli. Saatler Türkiye saatiyle (`Europe/Istanbul`) gösterilir.
+
+Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
+
+**İçindekiler:** [Araçlar](#araçlar) · [Çalışma şekli](#çalışma-şekli) · [Kurallar](#kurallar) · [Tablolar](#tablolar) · [Güvenlik](#güvenlik) · [Adımlar](#adımlar) · [Sonra](#sonra)
+
+---
+
+## Araçlar
+
+| İhtiyaç | Araç |
+|---|---|
+| Uygulama | Next.js, TypeScript |
+| Yayın | Vercel, ücretsiz plan, Frankfurt bölgesi |
+| Veritabanı | PostgreSQL (Neon, ücretsiz plan, Frankfurt); geliştirme, test ve yayın için üç ayrı veritabanı |
+| Veritabanına erişim | Drizzle, etkileşimli transaction destekleyen WebSocket bağlantısıyla (`neon-ws`) |
+| Giriş | Better Auth |
+| Görünüm | Tailwind, shadcn/ui |
+| Test | Vitest (kurallar), Playwright (tarayıcıda ana akış) |
+
+## Çalışma şekli
+
+1. Her adım ayrı oturum ve ayrı branch'tir. Oturum, bu dosyadaki ilgili adımı okuyarak başlar.
+2. Merge, GitHub'da PR ile yapılır. İki şartı vardır: testler PR'da yeşildir, proje sahibi deneyip onaylamıştır. 1.1'de GitHub Actions henüz olmadığı için derlemenin geçmesi yeterlidir.
+   - Deneme merge'den önce bilgisayarda, 4.2'den sonra gerekirse `test` adresinde yapılır. Listelerde "yayında" yazan maddeler merge'den sonra denenir.
+3. Kod yazarken yalnızca proje sahibinin vermesi gereken bir karar varsa durulur.
+4. Sitede görünen her adımın sonunda `/verify` ile denenir ve kanıt (ekran görüntüsü veya çıktı) gösterilir.
+5. Adım sonunda yapılan iş kısa ve basit anlatılır, bakılacak en önemli 2-3 dosya nedeniyle gösterilir.
+6. **2.1, 3.1, 4.1 ve 5.1** başlarken "`/effort high` yaz" diye hatırlatılır. Bitince merge'den önce commit atılır ve "yeni oturumda `/code-review` çalıştır" diye hatırlatılır.
+7. Şifre ve anahtarlar sohbette istenmez. Proje sahibi bunları `.env.local` dosyasına ve Vercel ayarlarına kendisi girer. Her commit'ten önce `.env.local` dosyasının git dışında olduğu kontrol edilir.
+8. `test` branch'i 4.2'de kurulur. Yalnızca telefonda deneme içindir, geliştirme veritabanını kullanır ve `main`'e merge edilmez.
+
+---
+
+## Kurallar
+
+### Hesap ve yetki
+
+- Giriş Google ile yapılır. Düğmenin altında yalnızca ad, e-posta ve profil fotoğrafının alındığı yazar.
+- İlk girişte kişi adını soyadını onaylar ya da düzeltir. Yanında "Kapıda kimliğinle karşılaştırılabilir" yazar.
+- Ad profilden değişebilir. Bilet kayıt anındaki adı saklar, değişiklik mevcut biletleri etkilemez. Profil sayfası bunu yazar.
+- "Kaydol"a basıp giriş yapan kişi, ad onayından sonra bile aynı etkinliğe döner. Otomatik kaydolmaz. Dönüş adresi yalnızca kendi sitemiz olabilir.
+- Herkes öğrenci olarak başlar. Kulüp yetkisi yalnızca o kulüpte geçerlidir, bir kulübün birden fazla yetkilisi olabilir.
+- İlk yönetici, e-postanın çalıştırırken verildiği bir komutla atanır. E-posta koda yazılmaz, siteden kimse yönetici olamaz.
+- Yönetici sayfası: kulüp ekle, e-postayla yetkili ata, yetkiyi kaldır. Atanacak kişi önce bir kez giriş yapmış olmalıdır.
+- Bütün yetki kontrolleri her istekte sunucuda yapılır. Kaldırılan yetki hemen geçersiz olur.
+
+### Kim neyi görür
+
+| Kişi | Görebildiği |
+|---|---|
+| Ziyaretçi | Yayındaki herkese açık etkinlikler, linkini bildiği gerçek etkinlikler, kalan yer sayısı |
+| Öğrenci | Ziyaretçinin gördükleri ve yalnızca kendi biletleri |
+| Kulüp yetkilisi | Kendi kulübünün etkinlikleri, taslakları, katılımcıların adı ve giriş durumu (e-posta yok) |
+| Yönetici | Kulüpler, yetkili atamak için e-postalar, kaldırmak için etkinlikler |
+
+Öğrenci numarası, telefon ve bölüm hiç istenmez.
+
+### Etkinlik
+
+- **Bilgiler:** başlık, açıklama, yer, başlangıç, bitiş, kontenjan, görünürlük.
+- Başlık, açıklama, yer ve takma ad düz metin gösterilir. Linkler tıklanamaz, uzunluklar sınırlıdır.
+- **Durumlar:** taslak → yayında → iptal edildi. "Bitti" saklanmaz, bitiş saatinden hesaplanır.
+- Yalnızca taslak silinir. Taslak, adresi bilinse bile yetkisiz kişiye açılmaz.
+- Bitiş başlangıçtan sonra olmalıdır. Geçmiş bir başlangıç yayınlarken de düzenlerken de kabul edilmez.
+- Kontenjan, geçerli ve kullanılmış biletlerin toplamının altına düşürülemez.
+
+| An | Değişebilen |
+|---|---|
+| İlk okutmaya kadar | Bütün bilgiler |
+| İlk okutmadan başlangıca kadar | Yer, açıklama, başlık, kontenjan, görünürlük; saatler kilitli |
+| Başladıktan sonra | Hiçbir bilgi |
+
+- Bitişe kadar iptal edilebilir. "Emin misin?" diye sorulur, geri alınamaz. İptalden sonra bilet okutulmaz, önceki giriş kayıtları silinmez.
+- **Yayından kaldırma:** Yönetici gerçek ya da demo her etkinliği kaldırabilir. Onay ister, geri alınamaz. Etkinlik hiçbir adreste görünmez ve bileti okutulamaz. Bilet sahibi, başlık olmadan "Bu etkinlik yönetici tarafından kaldırıldı" yazısını görür.
+- Yönetici, o kulübün yetkilisi değilse etkinliği düzenleyemez ve biletini okutamaz.
+
+### Linkli etkinlik
+
+- Gerçek etkinlikte **herkese açık** ya da **yalnızca linkle** seçilir. Demo kullanıcısının etkinliği hep yalnızca linkledir.
+- Linkli etkinlik listede çıkmaz ve yalnızca tahmin edilemeyen kodlu adresinden açılır. Normal etkinlik adresi "bulunamadı" verir.
+- Arama motorlarına kapalıdır (`noindex`). Sayfadan başka siteye geçilirse adres iletilmez (`Referrer-Policy: no-referrer`).
+- Gerçek linkli etkinliğin sayfasını linki bilen herkes görür, kaydolmak için giriş yapar.
+- Sayfada "Linki kopyala" düğmesi vardır. Kulüp linki yenileyebilir: eski link hemen çalışmaz, mevcut biletler geçerli kalır.
+
+### Kayıt ve bilet
+
+- Yer varsa bilet hemen verilir. Kulüp onayı ya da etkinlik şifresi yoktur.
+- Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olur. Yetkili kendi etkinliğine kaydolabilir.
+- "Kaydol" düğmesinin yanında "Bilet şu adla kesilecek: …" yazar.
+- Kayıt ve iptal etkinlik başlayana kadar yapılır. İptal edilen yer açılır, yeniden kaydolan yeni bilet alır. Kullanılmış bilet iptal edilemez.
+- **QR** yalnızca rastgele bir token taşır, kişisel bilgi içermez.
+- **Kısa kod** rastgele 8 karakterdir, `0/O` ve `1/I/L` gibi karışan karakterleri içermez.
+- QR'ın yanında: "Bu kodu kimseyle paylaşma. İlk okutan girer, bilet bir daha kullanılamaz."
+- **Kodu yenile:** "Eski kodun artık çalışmayacak" onayından sonra QR ve kısa kod birlikte değişir, eskiler hemen geçersiz olur. Sınırsızdır. Kullanılmış ya da iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte çalışmaz.
+- Bilet, kayıt anındaki yer ve saati saklar. Güncel bilgi farklıysa eski ve yeni bilgiyi gösteren bir uyarı çıkar.
+
+### Kapı
+
+- Okutmayı kulüp yetkilisi, etkinliğin "Bilet okut" sayfasından yapar. Başlangıçtan 2 saat önce açılır, bitişte kapanır.
+- Kamera izni yoksa sayfa doğrudan kod girme alanını gösterir. Kod her zaman elle de girilebilir.
+
+| Sonuç | Görünüm | Bilet kullanılır mı? |
+|---|---|---|
+| Geçerli | Yeşil, bilet sahibinin adı | **Evet** |
+| Zaten kullanıldı | Sarı, ilk giriş saati ve "10 saniye önce" gibi geçen süre | Hayır |
+| Geçersiz | Kırmızı, "Öğrenciden bilet sayfasını yeniden açmasını iste" | Hayır |
+| İptal edilmiş | Kırmızı | Hayır |
+| Bu bilet başka etkinliğe ait | Kırmızı | Hayır |
+| Bağlantı yok, bilet kontrol edilemedi | Gri | Bilinmiyor; bağlantı gelince yeniden okutulur |
+
+- Her sonuçta renk yanında yazı ve simge bulunur. Görevli "Sıradaki"ye basmadan yeni bilet okunmaz.
+- Sayfada "32 / 50 giriş yaptı" biçiminde bir sayaç vardır.
+- **Bilinen eksik:** Ad, okutmadan sonra görülür. Ad uyuşmazsa bilet yine de kullanılmıştır; gerçek sahibi gelirse görevli kimliğe bakıp elle karar verir.
+
+### Aynı anda gelen istekler
+
+Kayıt, bilet iptali, okutma, kod yenileme, etkinlik düzenleme, iptal ve kaldırma aynı yolu izler:
+
+1. Transaction başlar.
+2. Önce **etkinlik satırı** kilitlenir (`SELECT … FOR UPDATE`), sonra gerekiyorsa bilet satırı. Sıra hep aynıdır, böylece işlemler birbirini sonsuza kadar beklemez.
+3. Kurallar kilit alındıktan **sonra** kontrol edilir.
+4. Değişiklik yazılır, transaction biter.
+
+| Aynı anda gelen | Sonuç |
+|---|---|
+| Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
+| Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
+| Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
+| İlk okutma ve saat değişikliği | Önce işlenen geçerlidir. Okutma önceyse yetkili "Bu sırada ilk bilet okutuldu, saat artık değiştirilemez" görür |
+
+### Demo
+
+- "Demo olarak dene"ye basan kişi takma ad yazar ve kendine özel geçici hesap alır. Çerezler silinirse hesaba dönülemez.
+- Kişi öğrenci ve kulüp görünümü arasında geçer, yetkileri de sunucuda değişir. Kulüp görünümünde yalnızca hazır demo kulübünün yetkisini alır.
+- Ayrı bir sistem yoktur: kullanıcı, kulüp ve etkinlikte demo işareti vardır.
+- **Demo etkinliğine yalnızca demo hesabı, gerçek etkinliğe yalnızca Google hesabı kaydolur.** Yanlış hesaba nedeni yazılır:
+  - Demo hesabı gerçek etkinlikte: "Bu etkinliğe kaydolmak için Google ile giriş yap."
+  - Google hesabı ya da ziyaretçi demo linkinde: etkinlik gösterilmez, "Bu bir demo etkinliği" yazısı ve "Demo olarak dene" düğmesi çıkar. Demoya girince aynı linke döner.
+- Demo kullanıcısının listesinde yalnızca hazır örnek etkinlikler görünür. Gerçek etkinliğin sayfasını adresinden görebilir.
+- Örnek etkinlikleri hiçbir demo kullanıcısı değiştiremez ve okutamaz. Biri demoya girince tarihi yaklaşanlar sunucuda ileri alınır. Biletlerdeki kayıt anı bilgisi de birlikte güncellenir, değişiklik uyarısı çıkmaz.
+- Demo kullanıcısı yalnızca kendi açtığı etkinliği görür, yönetir ve okutur. Başlangıç varsayılan olarak 1 saat sonrasıdır, okutma hemen denenebilir.
+- Aynı anda en fazla 3 aktif etkinlik (taslak ya da yayında, bitmemiş) açabilir.
+- Aynı IP adresinden saatte en fazla 20 demo hesabı açılabilir.
+- Demo yönetici sayfasındaki tek ayarla açılıp kapanır. Varsayılan olarak kapalıdır ve **5.3 bitene kadar yayında kapalı kalır**. Kapalıyken yeni hesap açılamaz, mevcut demo hesapları işlem yapamaz.
+- Bütün demo sayfalarında "DEMO" etiketi bulunur, sayfalar arama motorlarına kapalıdır.
+
+### Veri ve gizlilik
+
+| Veri | Süre |
+|---|---|
+| Hesap | Silme isteğine kadar ya da 1 yıl giriş yapılmazsa (yöneticiler hariç) |
+| Biletteki ad ve hesap bağı | Etkinlikten 6 ay sonra silinir, sayılar kalır |
+| Demo hesabı ve verileri | 7 gün |
+| Hız sınırı için IP | En geç ertesi günkü temizlikte silinir |
+
+- Temizlik 5.3'ten itibaren her gün otomatik çalışır. Demo yayında ancak bundan sonra açılır.
+- Silinecek hesabın gelecekteki etkinliklerdeki geçerli biletleri önce iptal edilir, yeri açılır.
+- Gizlilik sayfası şunları yazar: hangi veri neden tutuluyor, nerede (Neon ve Vercel, yurt dışı), ne kadar süre, oturum ve hız sınırı için IP kullanımı, silme isteği ve uygunsuz içerik için iletişim e-postası.
+- Gizlilik metni hukuki danışmanlık değildir. Kampüs çapında gerçek kullanımdan önce okulun ilgili birimine danışılır.
+
+---
+
+## Tablolar
+
+Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamptz` olarak saklanır.
+
+| Tablo | Önemli alanlar | Adım |
+|---|---|---|
+| `user` | ad (Google), onaylanan ad, e-posta, `is_admin`, `is_demo`, `demo_view`, son giriş | 1.3, 1.4, 2.1, 5.1 |
+| `session`, `account`, `verification` | Better Auth'un kendi tabloları | 1.3 |
+| `club` | ad, `is_demo` | 2.1 |
+| `club_member` | `club_id`, `user_id`; ikisi birlikte tekil | 2.1 |
+| `event` | `club_id`, `created_by`, bilgiler, `status`, `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
+| `ticket` | `event_id`, `user_id`, `holder_name`, `status` (geçerli, kullanıldı, iptal), `qr_token` (tekil), `short_code` (tekil), kayıt anındaki yer ve saatler, `used_at`, `used_by` | 3.1, 3.2, 4.1 |
+| `app_setting` | demo açık/kapalı | 5.1 |
+| `demo_rate_limit` | IP, zaman aralığı, sayı | 5.1 |
+
+**Veritabanının da koruduğu kurallar:**
+- `ticket`: iptal edilmemiş biletlerde `(event_id, user_id)` tekildir.
+- `event`: bitiş başlangıçtan sonradır, kontenjan en az 1'dir.
+- `ticket.user_id` ve `holder_name` boş olabilir, çünkü 6 ay sonra silinir.
+
+---
+
+## Güvenlik
+
+| Kötüye kullanım | Önlem | Kanıtlayan test |
+|---|---|---|
+| Öğrenci başkasının biletini açar | Sunucu bilet sahibini kontrol eder | 3.2: başkasının bileti "bulunamadı" verir |
+| Yetkili başka kulübün etkinliğini yönetir | Yetki kulüp üyeliğinden, her istekte okunur | 2.2: başka kulübün yetkilisi reddedilir |
+| Kullanıcı kendini yönetici yapar | Yöneticilik yalnızca komutla verilir, profil isteğinde bu alan kabul edilmez | 2.1: istekle gönderilen `is_admin` yok sayılır |
+| Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür |
+| Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
+| Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
+| Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
+| Kontenjan aynı anda gelen isteklerle aşılır | Etkinlik satırı kilitlenir | 3.1: eşzamanlı kayıt testi |
+| Bir bilet iki kez kullanılır | Etkinlik ve bilet satırı kilitlenir | 4.1: eşzamanlı okutma testi |
+| QR ekran görüntüsü çalınır | Kod yenileme, tek kullanım, görevlinin ad kontrolü | 3.3: yenilenen eski kod geçersiz |
+| Bilet kodu tahmin edilir | Rastgele token ve kod, okutma yalnızca etkinliğin yetkilisine açık | 4.1: yetkisiz okutma reddedilir |
+| Demo hesabı gerçek kontenjanı doldurur | Kayıt transaction'ında hesap ve etkinlik türü karşılaştırılır | 5.1: iki yön için de test |
+| Toplu demo hesabı açılır | IP başına hız sınırı, kapatma ayarı | 5.1: 21. hesap reddedilir, kapalıyken işlem yapılamaz |
+| Demoda uygunsuz içerik yayılır | Yalnızca linkle erişim, yayından kaldırma | 5.2: listede görünmez; 2.4: kaldırılan açılmaz |
+| Temizlik adresi dışarıdan çağrılır | Gizli anahtar olmadan çalışmaz | 5.3: anahtarsız istek reddedilir |
+| Test için oturum açma yöntemi yayında kullanılır | Uygulamada test girişi yoktur; oturumu yalnızca `tests/` içindeki yardımcı, test veritabanında açar | 1.3: test oturumu başka anahtar ve veritabanıyla çalışan sitede reddedilir |
+| Testler gerçek veriyi siler ya da bozar | Ayrı test veritabanı; adı `_test` ile bitmiyorsa testler başlamaz | 1.2: yanlış veritabanıyla testler durur |
+| Önizleme sürümü yayın verisine ulaşır | Yayın bağlantısı Vercel'de yalnızca Production ortamında tanımlıdır | 1.2: Vercel ortam ayarları gösterilir |
+| Şifre ve anahtarlar GitHub'a gider | `.env.local` git dışında, Claude'a okuma yasağı | 1.1b: `git check-ignore` ve deny kuralı gösterilir |
+
+---
+
+## Adımlar
+
+Her adımın listesi tamamlanınca "bitti" sayılır. **Test** otomatik kontroldür, **Sen** proje sahibinin sitede denediğidir. Önceki testlerin hepsi her adımda geçmeye devam eder.
+
+### Aşama 1: Temel
+
+#### 1.1 Boş site yayında
+Next.js projesi, herkese açık GitHub deposu ve Vercel bağlantısı. Başka hiçbir şey eklenmez. Klasör boş olmadığı için proje geçici klasörde oluşturulup taşınabilir; `SPEC.md`, `docs/` ve `.claude/` korunur.
+
+- [ ] Test: `npm run build` hatasız biter.
+- [ ] `.env.local` git tarafından yok sayılır.
+- [ ] Sen: yayındaki adresi telefonda açarsın.
+
+#### 1.1b Çalışma düzeni
+- Kısa `CLAUDE.md`: `@AGENTS.md`, komutlar, çalışma kuralları, "önce `SPEC.md`'de ilgili adımı oku".
+- Her push'ta test çalıştıran GitHub Actions ve ilk basit test.
+- İş biterken TypeScript kontrolü yapan Stop hook'u. Başka hook eklenmez.
+- `.env.local` okumayı engelleyen deny kuralı.
+
+- [ ] Test: GitHub Actions bir push'ta yeşil olur.
+- [ ] Kanıt: bilerek yapılan tip hatasını Stop hook'u yakalar, hata sonra geri alınır.
+- [ ] Kanıt: `.env.local` okuma denemesi engellenir (içinde gerçek değer yokken denenir).
+- [ ] Sen: GitHub'da yeşil işareti görürsün.
+
+#### 1.2 Veritabanları
+Neon'da geliştirme, test ve yayın veritabanları, Drizzle ve ilk migration. Bağlantı, satır kilidi ve etkileşimli transaction desteklemelidir (`neon-ws`; içe aktarma yolu kurulu sürümün dokümanından doğrulanır). `neon-http` kullanılmaz.
+
+| Veritabanı | Kim kullanır | Bağlantı nerede durur |
+|---|---|---|
+| Geliştirme | Bilgisayar, Vercel önizlemeleri, `test` adresi | `.env.local`, Vercel Preview ortamı |
+| Test | Yalnızca otomatik testler | `.env.local` içinde `TEST_DATABASE_URL`, GitHub Actions secret |
+| Yayın | Yalnızca yayındaki site | Yalnızca Vercel Production ortamı |
+
+**Testler**
+- Vitest de Playwright'ın açtığı site de yalnızca `TEST_DATABASE_URL` kullanır. Bu değer yoksa, geliştirme bağlantısıyla aynıysa ya da veritabanı adı `_test` ile bitmiyorsa testler başlamadan durur.
+- Migration'lar testlerden önce test veritabanında çalışır.
+- GitHub Actions'ta aynı anda tek test çalışması olur, böylece çalışmalar birbirinin verisini bozmaz.
+
+**Migration**
+- Migration dosyası geliştirme veritabanında denenir ve kodla aynı PR'da gelir.
+- Yayın migration'ı elle çalıştırılmaz. PR merge edilince Vercel'in **Production** derlemesi önce migration'ı, sonra site derlemesini çalıştırır. Önizleme derlemeleri migration çalıştırmaz.
+- Migration başarısız olursa derleme durur ve eski site yayında kalır.
+- Migration çalışırken eski site hâlâ açıktır. Bu yüzden değişiklikler eski kodu bozmamalıdır: önce yeni alan eklenir, kullanılmayan alan daha sonraki bir PR'da silinir.
+
+- [ ] Test: migration boş veritabanında çalışır.
+- [ ] Test: geliştirme bağlantısı ya da adı `_test` ile bitmeyen bir veritabanı verilince testler başlamaz.
+- [ ] Test: Production dışındaki derleme migration çalıştırmaz.
+- [ ] Kanıt: Vercel'de yayın bağlantısı yalnızca Production ortamında tanımlıdır (değerler gösterilmez).
+- [ ] Kanıt: merge sonrası Production derleme kaydında migration'ın çalıştığı görünür.
+- [ ] Test: bir transaction `FOR UPDATE` ile satırı kilitler, ikincisi onu bekler.
+- [ ] Sen: yayındaki sitede "veritabanı bağlı" yazısını görürsün (1.3'te kaldırılır).
+
+#### 1.3 Google ile giriş ve basit gizlilik sayfası
+Google giriş ayarı yalnızca test kullanıcılarına değil herkese açılır. İletişim e-postası için ayrı bir adres kullanılması önerilir.
+
+**Testlerde oturum açma:** Testler Google'a girmez. `tests/` içindeki bir yardımcı, test veritabanında kullanıcı ve oturum oluşturur ve yalnızca teste ait bir anahtarla imzalanmış çerezi tarayıcıya verir. Uygulamaya test girişi için sayfa, adres ya da açma ayarı **eklenmez**, bu yüzden yayında açılabilecek bir şey yoktur. Better Auth'un hazır test aracı uygunsa yalnızca `tests/` içinde kullanılır.
+
+- [ ] Test: girişsiz kişi korumalı sayfadan girişe yönlendirilir.
+- [ ] Test: test oturumu, yayındaki gibi başka anahtar ve veritabanıyla çalışan sitede reddedilir.
+- [ ] Test: yardımcı, test veritabanı dışında çalışmaz ve `tests/` dışındaki kod onu içe aktaramaz.
+- [ ] Test: Google dışında giriş yolu (örneğin e-posta ve şifre) kapalıdır.
+- [ ] Kanıt: test çerezi yayındaki siteye gönderilir ve giriş sayfasına yönlendirilir.
+- [ ] Test: site içi dönüş adresi çalışır, dış adres kabul edilmez.
+- [ ] Sen: yayında giriş ve çıkış yapar, gizlilik sayfasını okursun.
+
+#### 1.4 Ad onayı ve profil
+- [ ] Test: ad onaylanmadan devam edilemez; boş ve çok uzun ad reddedilir.
+- [ ] Test: ad onayı araya girince dönüş adresi korunur.
+- [ ] Sen: adını onaylar, profilden değiştirirsin.
+
+### Aşama 2: Kulüp ve etkinlik
+
+#### 2.1 Yönetici, kulüp, yetkili
+> Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
+
+- [ ] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz.
+- [ ] Test: istekle gönderilen `is_admin` yok sayılır.
+- [ ] Test: giriş yapmamış kişinin e-postası atanamaz; kaldırılan yetki hemen geçersiz olur.
+- [ ] Sen: komutla yönetici olur, kulüp ekler, yetkili atar ve kaldırırsın.
+
+Yönetici komutu yayında çalıştırılırken veritabanı bağlantısını terminalde gizli girişle ister. Bağlantıyı proje sahibi yapıştırır, değer dosyaya ya da komut geçmişine yazılmaz.
+
+#### 2.2 Taslak
+- [ ] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.
+- [ ] Test: bitişi başlangıçtan önce olan ve kontenjanı 1'den küçük etkinlik reddedilir.
+- [ ] Test: açıklamadaki HTML ve link düz yazı olarak görünür; uzunluk sınırı çalışır.
+- [ ] Sen: taslak oluşturur, düzenler ve silersin.
+
+#### 2.3 Yayınlama, liste, iptal
+- [ ] Test: taslak listede görünmez; geçmiş tarihli etkinlik yayınlanamaz ve geçmişe alınamaz.
+- [ ] Test: yayınlanan etkinlik silinemez; iptal geri alınamaz; biten etkinlik iptal edilemez.
+- [ ] Test: başlayan etkinlik düzenlenemez; saatler Türkiye saatiyle görünür.
+- [ ] Sen: gizli sekmede etkinliği görür, sonra iptal edersin.
+
+#### 2.3b Linkli etkinlik
+Demo aynı yapıyı kullanacak.
+
+- [ ] Test: linkli etkinlik listede yoktur, normal adresinden açılmaz.
+- [ ] Test: link yenilenince eskisi "bulunamadı" verir.
+- [ ] Test: sayfa `noindex` taşır ve `Referrer-Policy` doğrudur.
+- [ ] Sen: linki gizli sekmede açar, yeniler ve eskisini denersin.
+
+"Mevcut biletler geçerli kalır" testi, bilet geldiğinde 3.2'de yazılır.
+
+#### 2.4 Yayından kaldırma
+- [ ] Test: yalnızca yönetici kaldırabilir; yönetici başkasının etkinliğini düzenleyemez.
+- [ ] Test: kaldırılan etkinlik listede, normal adresinde ve linkinde açılmaz.
+- [ ] Sen: bir etkinliği kaldırır, adresini gizli sekmede denersin.
+
+### Aşama 3: Kayıt ve bilet
+
+#### 3.1 Kayıt ve kontenjan
+> Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
+
+`docs/ogrendiklerim.md` açılır; son yer yarışı ve yetki kontrolü kısa ve basit anlatılır. Yarışı gösteren tıklanabilir basit bir HTML sayfası `docs/` içine konur, siteye eklenmez.
+
+- [ ] Test: 1 yer kalmışken aynı anda gelen 20 farklı kişiden yalnızca biri kaydolur.
+- [ ] Test: aynı kişinin aynı anda gelen iki isteği tek bilet üretir.
+- [ ] Test: taslak, iptal edilmiş, kaldırılmış, başlamış ya da dolu etkinliğe kaydolunamaz.
+- [ ] Test: kontenjan kayıtlı sayının altına düşürülemez; giriş sonrası aynı etkinliğe dönülür.
+- [ ] Sen: 1 kişilik etkinliği doldurur, ikinci hesapla "doldu" yazısını görürsün; HTML sayfasını denersin.
+
+#### 3.2 QR bilet
+`docs/ogrendiklerim.md` dosyasına QR bilet notu eklenir.
+
+- [ ] Test: başkasının bilet adresi "bulunamadı" verir.
+- [ ] Test: QR yalnızca token içerir; kısa kodda karışan karakter yoktur.
+- [ ] Test: ad değişince mevcut bilet değişmez; etkinlik linki yenilenince bilet geçerli kalır.
+- [ ] Test: kaldırılan etkinliğin biletinde başlık görünmez.
+- [ ] Sen: biletini telefonda açarsın.
+
+#### 3.3 Bilet iptali, kod yenileme, değişiklik uyarısı
+- [ ] Test: iptal edilen yer açılır; başlayan etkinlikte iptal yapılamaz.
+- [ ] Test: yenilemede iki kod da değişir ve eskileri bulunamaz; iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte yenileme reddedilir.
+- [ ] Test: yer ya da saat değişince uyarı çıkar; değişiklikten sonra kaydolan uyarı görmez.
+- [ ] Sen: kodu yeniler, etkinliğin saatini değiştirip bilette uyarıyı görürsün.
+
+### Aşama 4: Kapı
+
+#### 4.1 Kodla giriş ve katılımcı listesi
+> Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
+
+- [ ] Test: aynı anda iki okutmadan yalnızca biri "geçerli" olur.
+- [ ] Test: okutma ve kod yenileme aynı anda gelince yalnızca biri kabul edilir.
+- [ ] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
+- [ ] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
+- [ ] Test: yetkisiz kişi okutamaz; 2 saatten erken ve bitişten sonra okutulamaz.
+- [ ] Test: kullanılmış bilet iptal edilemez ve kodu yenilenemez; ilk okutmadan sonra saat kilitlidir.
+- [ ] Test: katılımcı listesi e-posta içermez ve başka kulübe açılmaz.
+- [ ] Sen: aynı kodu iki kez girer, "zaten kullanıldı" ve geçen süreyi görürsün.
+
+#### 4.2 Kamera ve `test` adresi
+Kalıcı `test` branch'i açılır, sabit Vercel adresi Google'a tanıtılır ve geliştirme veritabanına bağlanır.
+
+- [ ] Test: bağlantı yokken "geçerli" sonucu çıkmaz.
+- [ ] Test: kamera izni yokken kod alanı görünür; "Sıradaki"ye basmadan yeni okutma yapılmaz.
+- [ ] Sen: telefonla `test` adresinden QR okutur, sonra uçak modunda denersin.
+
+### Aşama 5: Demo
+
+5.1 ve 5.2 bilgisayarda ve `test` adresinde denenir. Demo, 5.3 bitene kadar yayında kapalıdır.
+
+#### 5.1 Demo hesabı ve ayrımı
+> Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
+
+- [ ] Test: demo hesabı gerçek etkinliğe kaydolamaz ve nedenini görür.
+- [ ] Test: Google hesabı demo etkinliğine kaydolamaz ve nedenini görür.
+- [ ] Test: öğrenci görünümündeki demo hesabı kulüp işlemi yapamaz; gerçek kulüpte hiçbir yetkisi yoktur.
+- [ ] Test: aynı IP'den saatteki 21. hesap reddedilir.
+- [ ] Test: demo ayarı hiç yapılmamışsa kapalıdır; kapalıyken yeni hesap açılamaz ve mevcut demo hesabı işlem yapamaz.
+- [ ] Sen: `test` adresinde iki görünüm arasında geçer, demoyu kapatıp açarsın.
+
+#### 5.2 Örnek etkinlikler ve gizli link
+- [ ] Test: kullanıcının demo etkinliği hiçbir listede ve başkasının kulüp panelinde görünmez.
+- [ ] Test: örnek etkinlikler değiştirilemez; tarihleri ileri alınınca bilette uyarı çıkmaz.
+- [ ] Test: 4. aktif etkinlik reddedilir; demo linkinden giren kişi aynı linke döner.
+- [ ] Sen: `test` adresinde etkinlik açar, linke başka bir tarayıcıda ikinci demo hesabıyla girer ve biletini okutursun.
+
+#### 5.3 Temizlik
+Önce elle çalışan komut yazılır, sonra Vercel'in günlük zamanlayıcısına bağlanır (ücretsiz planda günde bir kez). Gizlilik sayfasındaki süreler buna göre güncellenir.
+
+- [ ] Test: yalnızca süresi dolan veri silinir, süresi dolmayan kalır.
+- [ ] Test: 6 aylık biletlerde ad ve hesap bağı silinir, katılım sayısı değişmez.
+- [ ] Test: anahtarsız istek reddedilir; komut iki kez çalışınca sorun çıkmaz.
+- [ ] Sen: yayında ilk otomatik çalışmayı görür, sonra demoyu yayında açarsın.
+
+Demo yayında açılınca arkadaşlarla geniş test başlar.
+
+### Aşama 6: Sunum
+
+#### 6.1 Gizlilik sayfasının son hali, README, hız
+**Hedef:** Etkinlik listesi telefonda 2 saniyenin altında açılır. Neon 5 dakika kullanılmayınca uyuduğu için ölçüm hem normalde hem uyku sonrasında yapılır. Gerekirse liste kısa süre önbellekte tutulur; kayıtta kalan yer her zaman veritabanından kontrol edilir.
+
+- [ ] Test: bütün testler geçer.
+- [ ] Kanıt: telefonda ölçülen iki süre de 2 saniyenin altındadır.
+- [ ] README: canlı adres, demo anlatımı, ekran görüntüleri, son yer yarışı, bilinen eksikler.
+- [ ] Sen: README'deki adımları izleyip demoyu baştan sona denersin.
+
+#### 6.2 Arkadaş testinden gelen düzeltmeler
+- [ ] Test: düzeltilen her hata için onu yakalayan bir test vardır.
+- [ ] Sen: etkinlik açmaktan bilet okutmaya kadar bütün akışı yayında denersin.
+
+---
+
+## Sonra
+
+- E-posta bildirimi (iptal, saat değişikliği)
+- Yedek liste
+- Kulüp onaylı kayıt
+- Kulüp başvurusu ve onayı
+- Kapı görevlisi rolü
+- Okutunca adı gör, sonra "İçeri al / Reddet"
+- Katılımcı çıkarma
+- Gelmeyenlere yaptırım
+- `.edu.tr` kısıtı
+- Etkinlik görseli yükleme
+- "Hesabımı sil" düğmesi
+- "Bildir" düğmesi ve otomatik kelime filtresi

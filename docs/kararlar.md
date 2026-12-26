@@ -1,0 +1,106 @@
+# Önemli kararlar ve nedenleri
+
+Kuralların tamamı [SPEC.md](../SPEC.md) dosyasındadır. Burada yalnızca neden öyle seçildikleri yazar.
+Bir karar değişirse eskisi silinmez, altına tarih ve yeni neden eklenir.
+
+## Ürün
+
+**Yayında, küçük bir MVP (tam ürün değil).**
+Az özelliğin sağlam çalışması, çok özelliğin yarım kalmasından iyidir.
+
+**Google ile giriş (e-posta ve şifre değil).**
+Şifre saklamak en riskli iş, onu Google'a bırakıyoruz. `.edu.tr` şartı koymadık, çünkü başka okuldan ya da mezun olanlar giremezdi.
+
+**Kulübü yönetici açar (herkes değil).**
+Herkes açabilseydi sahte kulüpler çıkardı. Başvuru ve onay akışı ise ilk sürüm için fazla iş.
+
+**Yetki kulübe bağlıdır (siteye değil).**
+Bir kişi bir kulübün yetkilisiyken başka kulüpte sıradan öğrenci olabilir.
+
+**Yayınlanan etkinlik silinmez, iptal edilir.**
+Silinseydi öğrencinin bileti açıklama olmadan kaybolurdu.
+
+**Yayından kaldırma, iptalden farklıdır.**
+İptal edilen etkinliğin bilgisi görünmeye devam eder. Uygunsuz içerikte ise başlığın bile görünmemesi gerekir.
+
+## Kontenjan ve bilet
+
+**Yarışlar veritabanı kilidiyle çözülür (yalnızca uygulama kodunda kontrol edilmez).**
+Vercel'de aynı anda birden fazla sunucu kopyası çalışabilir ve hepsi "1 yer var" görebilir. Ortak nokta veritabanıdır: etkinlik satırını kilitleyen ilk istek işini bitirir, ikincisi güncel sayıyı görür.
+
+**Kilit sırası hep aynıdır: önce etkinlik, sonra bilet.**
+Farklı sırayla kilitleyen iki işlem birbirini sonsuza kadar bekleyebilir (deadlock).
+Bedeli, bir etkinliğin işlemlerinin sıraya girmesidir. Kampüs ölçeğinde sorun değildir.
+
+**WebSocket bağlantısı (`neon-ws`) kullanılır (`neon-http` değil).**
+"Kilitle, kontrol et, yaz" tek bir transaction içinde, aynı bağlantıda yapılmalı. HTTP bağlantısı bu etkileşimli transaction'ı desteklemiyor.
+
+**QR'da yalnızca rastgele token var.**
+QR'ı herkes okuyabilir. İçine ad ya da e-posta koysaydık ekran görüntüsünden bilgi sızardı.
+
+**Bilet kayıt anındaki adı, yeri ve saati saklar.**
+Ad değişikliğiyle bilet devredilemez. Yer ya da saat uyarısı için ayrı bir değişiklik geçmişi tutmak gerekmez.
+
+**İlk okutmadan sonra saat kilitlenir.**
+Etkinlik haftaya alınsaydı içeri girmiş kişilerin bileti yeni tarihte "zaten kullanıldı" olurdu.
+
+**"Geçerli" sonucu bileti hemen kullanır.**
+Kapı hızlı akar ve kod basit kalır. Bedeli: görevli adın uyuşmadığını sonra görür. "İçeri al / Reddet" bu yüzden "Sonra" listesinde.
+
+**Çevrimdışı okutma yok.**
+Bağlantısız iki telefon aynı bileti kabul edebilirdi. Bağlantı yoksa "kontrol edilemedi" demek daha dürüst.
+
+## Linkli etkinlik ve demo
+
+**Linkli etkinlik ayrı, rastgele bir kod kullanır.**
+Etkinliğin kendi numarasını kullansaydık link yenilenemezdi. Kod ayrı olduğu için yenilenince biletler etkilenmez.
+
+**Demo ayrı bir sistem değil, bir işarettir.**
+Ayrı kod yazmak iki kat iş ve iki kat hata demek. Demoyu deneyen kişi de gerçek kodu dener.
+
+**Herkes kendi demo hesabını alır (ortak hesap yok).**
+Ortak hesapta herkes tek kişi sayılır, kontenjan ve bilet denenemezdi.
+
+**Kullanıcıların demo etkinlikleri yalnızca linkle açılır.**
+Demoya herkes girebilir. Listede görünselerdi uygunsuz bir başlık ziyaretçilerin karşısına çıkabilirdi.
+
+**Demo ayarı veritabanında tutulur (Vercel ayarında değil).**
+Yönetici sayfasından anında kapanır, siteyi yeniden yayınlamak gerekmez.
+
+**Demo, otomatik temizlik (5.3) bitene kadar yayında kapalı.**
+Demo ile geçici hesaplar ve IP kaydı da başlıyor. Otomatik temizlik olmadan "kısa sürede silinir" sözü tutulamazdı.
+
+## Araçlar ve çalışma şekli
+
+**Neon (Supabase değil).**
+İkisinin de ücretsiz planı var. Neon uykudan ilk istekte kendisi uyanıyor. Supabase düşük kullanımda projeyi yaklaşık bir hafta sonra durduruyor ve elle açmak gerekiyor.
+
+**Better Auth (Auth.js değil).**
+Auth.js ekibi Better Auth'a katıldı ve yeni projeler için onu öneriyor.
+
+**Drizzle.**
+SQL'e yakın yazılıyor, bu yüzden SQL de öğretiyor. Satır kilidini destekliyor.
+
+**Sabit `test` adresi, ancak 4.2'de.**
+Telefon kamerası HTTPS istiyor, onaylanmamış kod ise yayına çıkmamalı. Daha önce gerekmediği için ilk adımları büyütmüyor.
+
+**Testler ayrı bir veritabanında çalışır.**
+Testler veri ekleyip siliyor. Geliştirme verisini bozmamaları için yalnızca adı `_test` ile biten veritabanını kabul ediyorlar.
+
+**Uygulamada test girişi yok.**
+"Yayında kapalı" bir giriş adresi, yanlış bir ayarla açılabilirdi. Oturumu test kodu kendi veritabanında açtığı için yayında kapatılacak bir şey kalmıyor.
+
+**Yayın migration'ı Production derlemesinde çalışır (elle değil).**
+Unutulmaz ve yayın bağlantısını bilgisayarda tutmak gerekmez. Migration başarısız olursa yeni site yayına çıkmaz.
+
+**Merge, PR ile yapılır.**
+Testlerin sonucu ve değişiklikler tek yerde görünür, testleri geçmeyen kod yayına çıkmaz.
+
+## Kaynaklar
+
+- [Neon ücretsiz plan sınırları](https://neon.com/faqs/free-plan-limits-and-quotas)
+- [Supabase proje durdurma](https://supabase.com/docs/guides/platform/free-project-pausing)
+- [Drizzle ve Neon bağlantısı](https://orm.drizzle.team/docs/connect-neon)
+- [Vercel zamanlayıcı sınırları](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+- [Vercel branch adresleri](https://vercel.com/docs/deployments/generated-urls)
+- [Better Auth ve Auth.js karşılaştırması](https://blog.logrocket.com/best-auth-library-nextjs-2026/)
