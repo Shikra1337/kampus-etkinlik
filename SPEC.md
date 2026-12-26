@@ -235,10 +235,10 @@ Next.js projesi, herkese açık GitHub deposu ve Vercel bağlantısı. Başka hi
 - İş biterken TypeScript kontrolü yapan Stop hook'u. Başka hook eklenmez.
 - `.env.local` okumayı engelleyen deny kuralı.
 
-- [ ] Test: GitHub Actions bir push'ta yeşil olur.
-- [ ] Kanıt: bilerek yapılan tip hatasını Stop hook'u yakalar, hata sonra geri alınır.
-- [ ] Kanıt: `.env.local` okuma denemesi engellenir (içinde gerçek değer yokken denenir).
-- [ ] Sen: GitHub'da yeşil işareti görürsün.
+- [x] Test: GitHub Actions bir push'ta yeşil olur.
+- [x] Kanıt: bilerek yapılan tip hatasını Stop hook'u yakalar, hata sonra geri alınır.
+- [x] Kanıt: `.env.local` okuma denemesi engellenir (içinde gerçek değer yokken denenir).
+- [x] Sen: GitHub'da yeşil işareti görürsün.
 
 #### 1.2 Veritabanları
 Neon'da geliştirme, test ve yayın veritabanları, Drizzle ve ilk migration. Bağlantı, satır kilidi ve etkileşimli transaction desteklemelidir (`neon-ws`; içe aktarma yolu kurulu sürümün dokümanından doğrulanır). `neon-http` kullanılmaz.

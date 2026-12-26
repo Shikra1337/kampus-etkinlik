@@ -5,6 +5,11 @@ on: push
 permissions:
   contents: read
 
+# Bütün çalışmalar aynı test veritabanını kullanır, bu yüzden sırayla çalışır.
+concurrency:
+  group: test-veritabani
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,4 +26,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+        env:
+          TEST_DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       - run: npm run build
