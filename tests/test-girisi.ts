@@ -1,0 +1,65 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { betterAuth } from "better-auth";
+import { testUtils, type TestHelpers } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/neon-serverless";
+import { testAdresi } from "../db/adres.ts";
+import { havuzAc } from "../db/havuz.ts";
+import * as schema from "../db/schema.ts";
+import type { GirisAyari } from "../giris/ayar.ts";
+import { girisSecenekleri } from "../giris/kur.ts";
+
+type Ortam = Record<string, string | undefined>;
+
+export const TEST_SITESI = "http://localhost:3100";
+
+/** Google'a ait olmayan, yalnızca biçimi doğru değerler. Anahtar her test çalışmasında rastgeledir. */
+export function testAyari(anahtar = randomBytes(32).toString("hex"), adres = TEST_SITESI): GirisAyari {
+  return {
+    adres,
+    anahtar,
+    googleId: "test.apps.googleusercontent.com",
+    googleGizli: "GOCSPX-test",
+  };
+}
+
+/**
+ * Google'a girmeden oturum açar: test veritabanına kullanıcı ve oturum yazar, çerezi imzalar.
+ * Veritabanının adı _test ile bitmiyorsa hiçbir şey yapmadan hata verir.
+ */
+export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
+  const adres = testAdresi({ TEST_DATABASE_URL: ortam.TEST_DATABASE_URL });
+  const havuz = havuzAc(adres, { max: 2 });
+  const db = drizzle({ client: havuz, schema });
+  const giris = betterAuth({ ...girisSecenekleri(ayar, db), plugins: [testUtils()] });
+  const { test } = (await giris.$context) as unknown as { test: TestHelpers };
+  const kisiler: string[] = [];
+
+  return {
+    db,
+    giris,
+    async oturumAc(ad = "Test Kişisi") {
+      const eposta = `${randomUUID()}@test.invalid`;
+      const kisi = await test.saveUser(test.createUser({ name: ad, email: eposta }));
+      kisiler.push(kisi.id);
+      const { cookies, headers } = await test.login({ userId: kisi.id });
+      return { id: kisi.id, ad, eposta, cerezler: cookies, basliklar: headers };
+    },
+    async kapat() {
+      for (const id of kisiler) await db.delete(schema.user).where(eq(schema.user.id, id));
+      await havuz.end();
+    },
+  };
+}
+
+/** Testlerin açtığı sitenin göreceği ayarlar. Veritabanı her zaman verilen test adresidir. */
+export function siteOrtami(ayar: GirisAyari, veritabani: string) {
+  return {
+    DATABASE_URL: veritabani,
+    TEST_DATABASE_URL: veritabani,
+    BETTER_AUTH_URL: ayar.adres,
+    BETTER_AUTH_SECRET: ayar.anahtar,
+    GOOGLE_CLIENT_ID: ayar.googleId,
+    GOOGLE_CLIENT_SECRET: ayar.googleGizli,
+  };
+}

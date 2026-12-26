@@ -13,6 +13,27 @@ npm run dev
 
 Sonra <http://localhost:3000> adresini aç.
 
+## Google ile giriş
+
+`.env.local` dosyasında dört ayar daha durur. Yayının ayarları farklıdır ve yalnızca Vercel'in Production ortamındadır.
+
+| Ad | Bilgisayardaki değer |
+|---|---|
+| `BETTER_AUTH_URL` | `http://localhost:3000` |
+| `BETTER_AUTH_SECRET` | Rastgele, en az 32 karakter |
+| `GOOGLE_CLIENT_ID` | Geliştirme istemcisinin kimliği |
+| `GOOGLE_CLIENT_SECRET` | Geliştirme istemcisinin gizli anahtarı |
+
+- `npm run giris:kontrol`: ayarları değerlerini göstermeden kontrol eder
+- Vercel önizlemelerinde giriş kapalıdır.
+
+## Testler
+
+- `npm test`: kurallar
+- `npm run test:tarayici`: tarayıcı testleri. İlk seferden önce `npx playwright install chromium` gerekir.
+
+İkisi de yalnızca adı `_test` ile biten veritabanıyla çalışır.
+
 ## Veritabanı
 
 Adresler `.env.local` dosyasında durur: `DATABASE_URL` (adı `_dev` ile biter) ve `TEST_DATABASE_URL` (adı `_test` ile biter).
