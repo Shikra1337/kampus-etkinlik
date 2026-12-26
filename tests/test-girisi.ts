@@ -39,10 +39,14 @@ export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
   return {
     db,
     giris,
-    async oturumAc(ad = "Test Kişisi") {
+    /** `onayli: false` ilk kez giren ya da ad onayı gelmeden önce girmiş hesaptır. */
+    async oturumAc(ad = "Test Kişisi", { onayli = true } = {}) {
       const eposta = `${randomUUID()}@test.invalid`;
       const kisi = await test.saveUser(test.createUser({ name: ad, email: eposta }));
       kisiler.push(kisi.id);
+      if (onayli) {
+        await db.update(schema.user).set({ confirmedName: ad }).where(eq(schema.user.id, kisi.id));
+      }
       const { cookies, headers } = await test.login({ userId: kisi.id });
       return { id: kisi.id, ad, eposta, cerezler: cookies, basliklar: headers };
     },

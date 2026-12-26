@@ -274,13 +274,13 @@ Google giriş ayarı yalnızca test kullanıcılarına değil herkese açılır.
 
 **Testlerde oturum açma:** Testler Google'a girmez. `tests/` içindeki bir yardımcı, test veritabanında kullanıcı ve oturum oluşturur ve yalnızca teste ait bir anahtarla imzalanmış çerezi tarayıcıya verir. Uygulamaya test girişi için sayfa, adres ya da açma ayarı **eklenmez**, bu yüzden yayında açılabilecek bir şey yoktur. Better Auth'un hazır test aracı uygunsa yalnızca `tests/` içinde kullanılır.
 
-- [ ] Test: girişsiz kişi korumalı sayfadan girişe yönlendirilir.
-- [ ] Test: test oturumu, yayındaki gibi başka anahtar ve veritabanıyla çalışan sitede reddedilir.
-- [ ] Test: yardımcı, test veritabanı dışında çalışmaz ve `tests/` dışındaki kod onu içe aktaramaz.
-- [ ] Test: Google dışında giriş yolu (örneğin e-posta ve şifre) kapalıdır.
-- [ ] Kanıt: test çerezi yayındaki siteye gönderilir ve giriş sayfasına yönlendirilir.
-- [ ] Test: site içi dönüş adresi çalışır, dış adres kabul edilmez.
-- [ ] Sen: yayında giriş ve çıkış yapar, gizlilik sayfasını okursun.
+- [x] Test: girişsiz kişi korumalı sayfadan girişe yönlendirilir.
+- [x] Test: test oturumu, yayındaki gibi başka anahtar ve veritabanıyla çalışan sitede reddedilir.
+- [x] Test: yardımcı, test veritabanı dışında çalışmaz ve `tests/` dışındaki kod onu içe aktaramaz.
+- [x] Test: Google dışında giriş yolu (örneğin e-posta ve şifre) kapalıdır.
+- [x] Kanıt: test çerezi yayındaki siteye gönderilir ve giriş sayfasına yönlendirilir.
+- [x] Test: site içi dönüş adresi çalışır, dış adres kabul edilmez.
+- [x] Sen: yayında giriş ve çıkış yapar, gizlilik sayfasını okursun.
 
 #### 1.4 Ad onayı ve profil
 - [ ] Test: ad onaylanmadan devam edilemez; boş ve çok uzun ad reddedilir.

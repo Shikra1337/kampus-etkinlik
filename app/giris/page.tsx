@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { guvenliDonus } from "../../giris/donus.ts";
+import { adOnayiYolu, guvenliDonus } from "../../giris/donus.ts";
 import { getGiris } from "../../giris/index.ts";
 import { oturumdakiKisi } from "../../giris/oturum.ts";
 import { googleIleGir } from "./eylemler.ts";
@@ -14,7 +14,8 @@ export const instant = false;
 export default async function GirisSayfasi({ searchParams }: PageProps<"/giris">) {
   const { donus: istenen, error } = await searchParams;
   const donus = guvenliDonus(istenen);
-  if (await oturumdakiKisi()) redirect(donus);
+  const kisi = await oturumdakiKisi();
+  if (kisi) redirect(kisi.ad === null ? adOnayiYolu(donus) : donus);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 p-6 text-center">

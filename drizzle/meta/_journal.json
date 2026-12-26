@@ -15,6 +15,13 @@
       "when": 1798295677504,
       "tag": "0001_giris",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798306992822,
+      "tag": "0002_ad_onayi",
+      "breakpoints": true
     }
   ]
 }

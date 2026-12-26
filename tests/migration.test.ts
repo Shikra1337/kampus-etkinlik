@@ -8,30 +8,48 @@ import { derlemeOncesi, migrationCalistir, migrationKlasoru } from "../db/migrat
 const DEV = "postgresql://u:p@ep-a.eu-central-1.aws.neon.tech/kampus_dev";
 const PROD = "postgresql://u:p@ep-c.eu-central-1.aws.neon.tech/kampus_prod";
 
-test("migration boş veritabanında çalışır, ikinci kez çalışınca bir şey değişmez", async () => {
+/** Boş bir veritabanı açar, işi yaptırır, sonunda siler. */
+async function geciciVeritabaninda(is: (adres: string, havuz: ReturnType<typeof havuzAc>) => Promise<void>) {
   const ad = `gecici_${randomBytes(6).toString("hex")}_test`;
   const url = new URL(dogrudanAdres(process.env.TEST_DATABASE_URL!));
   const ana = havuzAc(url.toString(), { max: 1 });
   try {
     await ana.query(`create database ${ad}`);
     url.pathname = `/${ad}`;
-    await migrationCalistir(url.toString());
-    await migrationCalistir(url.toString());
-
-    const bos = havuzAc(url.toString(), { max: 1 });
+    const gecici = havuzAc(url.toString(), { max: 1 });
     try {
-      const { rows } = await bos.query("select hash from drizzle.__drizzle_migrations order by id");
-      const dosyalar = readMigrationFiles({ migrationsFolder: migrationKlasoru });
-      expect(dosyalar.length).toBeGreaterThan(0);
-      expect(rows.map((r) => r.hash)).toEqual(dosyalar.map((d) => d.hash));
+      await is(url.toString(), gecici);
     } finally {
-      await bos.end();
+      await gecici.end();
     }
   } finally {
     await ana.query(`drop database if exists ${ad} with (force)`);
     await ana.end();
   }
-});
+}
+
+const dosyalar = readMigrationFiles({ migrationsFolder: migrationKlasoru });
+
+test("migration boş veritabanında çalışır, ikinci kez çalışınca bir şey değişmez", () =>
+  geciciVeritabaninda(async (adres, havuz) => {
+    await migrationCalistir(adres);
+    await migrationCalistir(adres);
+    const { rows } = await havuz.query("select hash from drizzle.__drizzle_migrations order by id");
+    expect(dosyalar.length).toBeGreaterThan(0);
+    expect(rows.map((r) => r.hash)).toEqual(dosyalar.map((d) => d.hash));
+  }));
+
+test("ad onayından önce açılmış hesap, migration'dan sonra onaysız sayılır", () =>
+  geciciVeritabaninda(async (_adres, havuz) => {
+    const calistir = async (parca: typeof dosyalar) => {
+      for (const sorgu of parca.flatMap((d) => d.sql)) await havuz.query(sorgu);
+    };
+    await calistir(dosyalar.slice(0, 2)); // 1.3'ün sonundaki veritabanı
+    await havuz.query(`insert into "user" (id, name, email) values ('eski', 'Eski Hesap', 'a@test.invalid')`);
+    await calistir(dosyalar.slice(2));
+    const { rows } = await havuz.query('select name, confirmed_name from "user"');
+    expect(rows).toEqual([{ name: "Eski Hesap", confirmed_name: null }]);
+  }));
 
 test.each(["preview", "development", undefined])(
   "VERCEL_ENV=%s derlemesi migration çalıştırmaz",

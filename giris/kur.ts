@@ -23,6 +23,12 @@ export function girisSecenekleri(ayar: GirisAyari, db: ReturnType<typeof getDb>)
         prompt: "select_account",
       },
     },
+    user: {
+      additionalFields: {
+        // Yalnızca kendi kodumuz yazar (app/ad-eylemleri.ts), Better Auth istekle gelen değeri kabul etmez.
+        confirmedName: { type: "string", required: false, input: false },
+      },
+    },
     account: { updateAccountOnSignIn: false },
     // Çerez sayfa açılırken yenilenemez, bu yüzden oturum uzatılmaz: 30 günde bir yeniden girilir.
     session: { expiresIn: 30 * GUN, disableSessionRefresh: true },

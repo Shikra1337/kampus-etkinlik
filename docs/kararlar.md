@@ -11,6 +11,9 @@ Az özelliğin sağlam çalışması, çok özelliğin yarım kalmasından iyidi
 **Google ile giriş (e-posta ve şifre değil).**
 Şifre saklamak en riskli iş, onu Google'a bırakıyoruz. `.edu.tr` şartı koymadık, çünkü başka okuldan ya da mezun olanlar giremezdi.
 
+**Onaylanan ad, Google'daki addan ayrı tutulur.**
+Google'daki ad takma ad olabilir, kapıda ise kimlikle karşılaştırılacak ad gerekir. Ayrı alan boşsa kişi adını henüz onaylamamıştır, bu yüzden onaydan önce açılmış hesaplar da kendiliğinden onaya düşer.
+
 **Kulübü yönetici açar (herkes değil).**
 Herkes açabilseydi sahte kulüpler çıkardı. Başvuru ve onay akışı ise ilk sürüm için fazla iş.
 

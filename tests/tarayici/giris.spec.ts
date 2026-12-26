@@ -1,18 +1,8 @@
-import { expect, test as temel } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { like } from "drizzle-orm";
 import { verification } from "../../db/schema.ts";
-import { TEST_ILETISIM, testAyari, testGirisi } from "../test-girisi.ts";
-
-const test = temel.extend<object, { t: Awaited<ReturnType<typeof testGirisi>> }>({
-  t: [
-    async ({}, kullan) => {
-      const t = await testGirisi(testAyari(process.env.TEST_GIRIS_ANAHTARI));
-      await kullan(t);
-      await t.kapat();
-    },
-    { scope: "worker" },
-  ],
-});
+import { TEST_ILETISIM } from "../test-girisi.ts";
+import { test } from "./oturum.ts";
 
 test("girişsiz kişi korumalı sayfadan girişe yönlendirilir", async ({ page }) => {
   await page.goto("/profil");
@@ -51,8 +41,8 @@ test("girişten sonra site içi adrese dönülür, dış adres ana sayfaya döne
 });
 
 for (const [istenen, saklanan] of [
-  ["/profil", "/profil"],
-  ["https://evil.example", "/"],
+  ["/profil", "/ad-onayi?donus=%2Fprofil"],
+  ["https://evil.example", "/ad-onayi?donus=%2F"],
 ]) {
   test(`Google düğmesi yalnızca izin verilen bilgileri ister, dönüş: ${istenen}`, async ({ page, t }) => {
     // Google'a gerçekten gidilmez.
