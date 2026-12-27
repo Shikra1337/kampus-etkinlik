@@ -1,5 +1,6 @@
 // Tablolar gerektikleri adımda buraya eklenir (SPEC.md, "Tablolar").
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import type { RenkAnahtari, SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
 
 const zaman = (ad: string) => timestamp(ad, { withTimezone: true });
 
@@ -15,6 +16,8 @@ export const user = pgTable("user", {
   updatedAt: zaman("updated_at").notNull().defaultNow(),
   // Bizim alanımız: kişinin onayladığı ad. Boşsa ad henüz onaylanmamıştır. `name` Google'dan gelen addır.
   confirmedName: text("confirmed_name"),
+  // Bizim alanımız: yalnızca `npm run yonetici` komutu değiştirir (giris/yonetici-komutu.ts).
+  isAdmin: boolean("is_admin").notNull().default(false),
   // Bizim alanımız: 1 yıl girilmeyen hesabı bulmak için (SPEC.md, "Veri ve gizlilik").
   lastLoginAt: zaman("last_login_at").notNull().defaultNow(),
 });
@@ -70,4 +73,33 @@ export const verification = pgTable(
     updatedAt: zaman("updated_at").notNull().defaultNow(),
   },
   (tablo) => [index("verification_identifier_idx").on(tablo.identifier)],
+);
+
+export const club = pgTable("club", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  // Adın harf farkı silinmiş hali (kulup/kurallar.ts). Aynı adla ikinci kulübü veritabanı da engeller.
+  nameKey: text("name_key").notNull().unique(),
+  posterShape: text("poster_shape").$type<SekilAnahtari>().notNull().default("duz"),
+  posterColor: text("poster_color").$type<RenkAnahtari>().notNull().default("mavi"),
+  isDemo: boolean("is_demo").notNull().default(false),
+});
+
+/** Kulüp yetkilileri. Yetki yalnızca bu satır durdukça vardır. */
+export const clubMember = pgTable(
+  "club_member",
+  {
+    clubId: text("club_id")
+      .notNull()
+      .references(() => club.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (tablo) => [
+    primaryKey({ columns: [tablo.clubId, tablo.userId] }),
+    index("club_member_user_id_idx").on(tablo.userId),
+  ],
 );

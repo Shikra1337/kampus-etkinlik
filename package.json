@@ -17,14 +17,17 @@
     "db:migrate": "node --env-file=.env.local scripts/migration.ts",
     "db:kontrol": "node --env-file=.env.local scripts/baglanti-kontrol.ts",
     "giris:kontrol": "node --env-file=.env.local scripts/giris-kontrol.ts",
+    "yonetici": "node scripts/yonetici.ts",
     "test:tarayici": "playwright test"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.32",
+    "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
+    "radix-ui": "^1.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

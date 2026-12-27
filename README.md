@@ -43,4 +43,14 @@ Adresler `.env.local` dosyasında durur: `DATABASE_URL` (adı `_dev` ile biter) 
 - `npm run db:generate`: `db/schema.ts` değişince migration dosyası üretir
 - `npm run db:migrate`: migration'ı geliştirme veritabanında çalıştırır
 
+## Yönetici
+
+`npm run yonetici`: birini yönetici yapar, zaten yöneticiyse yöneticiliğini geri alır.
+
+- Veritabanı bağlantısını (ekranda görünmez) ve e-postayı kendisi sorar. Komutun yanına bir şey yazılmaz.
+- Geliştirme mi yayın mı olduğunu yazar, `evet` yazılmadan bir şey değiştirmez.
+- Kişi o siteye önce bir kez giriş yapmış olmalıdır.
+
+## Yayın
+
 Yayın migration'ı elle çalıştırılmaz, Vercel'in Production derlemesinde çalışır.

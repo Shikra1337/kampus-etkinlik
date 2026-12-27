@@ -4,8 +4,8 @@ import { AfisCizimi, RENKLER, type RenkAnahtari, type SekilAnahtari } from "./af
 export type AfisBilgisi = {
   sekil: SekilAnahtari;
   renk: RenkAnahtari;
-  /** Etkinliğin gün sayısı. Yalnızca düz renkte yazılır. */
-  gun: number;
+  /** Etkinliğin gün sayısı. Yalnızca düz renkte yazılır. Kulüp afişinde gün yoktur. */
+  gun?: number;
   baslik: string;
   /** Başlığın üstündeki satır, örneğin tarih. */
   ust?: ReactNode;
@@ -21,7 +21,7 @@ export function AfisSekli({
   renk,
   gun,
   className,
-}: Pick<AfisBilgisi, "sekil" | "renk"> & { gun?: number; className?: string }) {
+}: Pick<AfisBilgisi, "sekil" | "renk" | "gun"> & { className?: string }) {
   if (sekil !== "duz") return <AfisCizimi sekil={sekil} renk={renk} className={className} />;
   if (gun === undefined) return null;
   return (
@@ -99,18 +99,24 @@ export function Afis({
   );
 }
 
-/** Afişleri sırayla dizer: ilki daha büyüktür, aynı renkte arka arkaya gelenlerin arası açılır. */
-export function AfisListesi({ afisler }: { afisler: (AfisBilgisi & { anahtar: string })[] }) {
+/** Afişleri sırayla dizer: etkinliklerde ilki daha büyüktür, aynı renkte arka arkaya gelenlerin arası açılır. */
+export function AfisListesi({
+  afisler,
+  ilkBuyuk = true,
+}: {
+  afisler: (AfisBilgisi & { anahtar: string })[];
+  ilkBuyuk?: boolean;
+}) {
   return (
     <ul className="md:grid md:grid-cols-3 md:gap-4">
       {afisler.map(({ anahtar, ...afis }, i) => (
         <li
           key={anahtar}
-          className={`${i === 0 ? "md:col-span-3" : ""} ${
+          className={`${ilkBuyuk && i === 0 ? "md:col-span-3" : ""} ${
             afis.renk === afisler[i - 1]?.renk ? "mt-1 md:mt-0" : ""
           }`}
         >
-          <Afis {...afis} buyuk={i === 0} />
+          <Afis {...afis} buyuk={ilkBuyuk && i === 0} />
         </li>
       ))}
     </ul>

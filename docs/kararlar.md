@@ -20,6 +20,15 @@ Herkes açabilseydi sahte kulüpler çıkardı. Başvuru ve onay akışı ise il
 **Yetki kulübe bağlıdır (siteye değil).**
 Bir kişi bir kulübün yetkilisiyken başka kulüpte sıradan öğrenci olabilir.
 
+**Yönetici olmayan "bulunamadı" görür ("yetkin yok" değil).**
+Sayfanın varlığını söylemeye gerek yok. Bedeli: oturumu biten yönetici de giriş sayfası yerine "bulunamadı" görür.
+
+**Kulüp adında `ı` ile `i` aynı sayılır.**
+Türkçe küçültmede "IEEE" ile "ieee" iki ayrı ad olurdu. Bedeli: yalnızca bu harfle ayrılan iki kulüp açılamaz.
+
+**Aynı kulüp adını veritabanı da engeller.**
+Yalnızca kodda baksaydık, aynı anda gelen iki istek de "bu ad boş" görebilirdi.
+
 **Yayınlanan etkinlik silinmez, iptal edilir.**
 Silinseydi öğrencinin bileti açıklama olmadan kaybolurdu.
 
@@ -133,6 +142,12 @@ Testler veri ekleyip siliyor. Geliştirme verisini bozmamaları için yalnızca 
 
 **Better Auth'un yalnızca Google dönüş adresi dışarı açıktır.**
 Kütüphane profil değiştirme gibi hazır adreslerle geliyor. Açık olsalardı kendi kurallarımızın çevresinden dolaşılabilirdi. Giriş ve çıkış bizim kodumuzdan geçiyor.
+
+**Yönetici komutu bağlantıyı `.env.local`'den okumaz, sorar.**
+Hangi veritabanında çalıştığı böylece her seferinde bilinçli seçilir. Yayın bağlantısı da bilgisayarda bir dosyada durmaz.
+
+**shadcn/ui'nin yalnızca dört parçası var: düğme, yazı kutusu, seçim, onay penceresi.**
+Kurulumla gelen karanlık tema, ek font, simge ve animasyon paketleri kullanılmadığı için çıkarıldı. Parçalar `tasarim/ui/` içinde, bizim renk ve düğme biçimlerimizle.
 
 **Google'ın verdiği anahtarlar saklanmaz.**
 Google adına bir işlem yapmıyoruz. Saklamadığımız anahtar çalınamaz.
