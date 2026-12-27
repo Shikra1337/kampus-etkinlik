@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
 import { club, clubMember, event } from "../../db/schema.ts";
 import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { test } from "./oturum.ts";
@@ -136,6 +137,12 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   const kulupYollari = ["/", "/kulup", `/kulup/${id}`, `/kulup/${id}/yeni`];
   for (const yol of [...kulupYollari, `/etkinlik/${taslak.id}`, `/etkinlik/${taslak.id}/duzenle`]) {
     await kontrol(yol);
+    expect(await tasanlar(page), yol).toEqual([]);
+  }
+  await t.db.update(event).set({ status: "yayinda" }).where(eq(event.id, taslak.id));
+  for (const yol of ["/", `/kulup/${id}`, `/etkinlik/${taslak.id}`]) {
+    await kontrol(yol);
+    await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
   }
 });

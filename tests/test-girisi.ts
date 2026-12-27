@@ -30,7 +30,7 @@ export function testAyari(anahtar = randomBytes(32).toString("hex"), adres = TES
  */
 export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
   const adres = testAdresi({ TEST_DATABASE_URL: ortam.TEST_DATABASE_URL });
-  const havuz = havuzAc(adres, { max: 2 });
+  const havuz = havuzAc(adres, { max: 5 });
   const db = drizzle({ client: havuz, schema });
   const giris = betterAuth({ ...girisSecenekleri(ayar, db), plugins: [testUtils()] });
   const { test } = (await giris.$context) as unknown as { test: TestHelpers };
@@ -62,7 +62,7 @@ export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
       const kimlikler = db.select({ id: schema.club.id }).from(schema.club).where(kulupler);
       await db.delete(schema.event).where(inArray(schema.event.clubId, kimlikler));
       await db.delete(schema.club).where(kulupler);
-      for (const id of kisiler) await db.delete(schema.user).where(eq(schema.user.id, id));
+      if (kisiler.length > 0) await db.delete(schema.user).where(inArray(schema.user.id, kisiler));
       await havuz.end();
     },
   };

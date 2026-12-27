@@ -82,7 +82,7 @@ export function Afis({
             buyuk ? "pr-2 [--alan:calc(55cqi-28px)]" : "pr-2 [--alan:calc(55cqi-28px)] md:flex-none md:pr-4 md:[--alan:calc(100cqi-32px)]"
           }`}
         >
-          {ust && <p className="text-sm font-medium">{ust}</p>}
+          {ust && <p className="text-sm font-medium wrap-anywhere">{ust}</p>}
           <h2
             className={`w-full font-baslik leading-[1.08] font-bold wrap-anywhere text-[length:max(13px,min(var(--boy),calc(var(--alan)/(var(--harf)*0.82))))] ${enBuyukBoy(baslik, buyuk)}`}
             style={{ "--harf": enUzunKelime } as CSSProperties}
@@ -98,7 +98,7 @@ export function Afis({
               baslik
             )}
           </h2>
-          {alt && <p className="text-sm font-medium">{alt}</p>}
+          {alt && <p className="text-sm font-medium wrap-anywhere">{alt}</p>}
           {dugme && <div className="relative mt-auto pt-3">{dugme}</div>}
         </div>
         <AfisSekli

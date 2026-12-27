@@ -26,4 +26,5 @@ Başlamadan önce `SPEC.md`'de ilgili adımı oku. Yalnızca o adımı yap, sonr
 - Bana verdiğin terminal komutlarında `npm` yerine `npm.cmd` yaz, PowerShell'im `npm`'i engelliyor.
 - `package.json`'a yeni komut eklenince yukarıdaki listeye de bir satır yazılır.
 - Şifre ve anahtar isteme, `.env.local` dosyasını okuma. Commit'ten önce git dışında olduğunu kontrol et: `git check-ignore .env.local`.
+- Tarayıcı testlerini GitHub'daki ayarla çalıştır: önce `npm run build`, sonra `CI=1` ile `npm run test:tarayici -- --workers=2`. GitHub testi yeşil olmadan "bitti" deme.
 - Bitirirken `SPEC.md`'deki her maddeyi kanıtıyla göster ve yapılanı basitçe anlat.

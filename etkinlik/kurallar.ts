@@ -31,6 +31,22 @@ export type EtkinlikBilgisi = {
   renk?: RenkAnahtari;
 };
 
+/** Etkinliğin şu anki hali. "Başladı" ve "bitti" saklanmaz, saatten hesaplanır. */
+export type Asama = "taslak" | "yayinda" | "basladi" | "bitti" | "iptal";
+
+export function asamaBul(
+  { durum, baslangic, bitis }: { durum: "taslak" | "yayinda" | "iptal"; baslangic: Date; bitis: Date },
+  simdi: Date,
+): Asama {
+  if (durum !== "yayinda") return durum;
+  if (simdi >= bitis) return "bitti";
+  return simdi >= baslangic ? "basladi" : "yayinda";
+}
+
+export const duzenlenebilir = (asama: Asama) => asama === "taslak" || asama === "yayinda";
+/** Bitişe kadar iptal edilebilir, başlamış olması engel değildir. */
+export const iptalEdilebilir = (asama: Asama) => asama === "yayinda" || asama === "basladi";
+
 export type EtkinlikHatalari = Partial<Record<keyof EtkinlikFormu, string>>;
 
 /** Satırları korur, satır içindeki fazla boşlukları ve art arda boş satırları siler. */

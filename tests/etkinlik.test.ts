@@ -1,23 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { club, clubMember, event } from "../db/schema.ts";
 import {
-  taslakDuzelt,
+  etkinligiGetir,
+  etkinlikDuzelt,
+  etkinlikIptal,
+  kulubunEtkinlikleri,
   taslakEkle,
-  taslaklariGetir,
   taslakSil,
-  yetkiliTaslagi,
+  taslakYayinla,
+  yayindakileriGetir,
 } from "../etkinlik/islemler.ts";
 import {
   ACIKLAMA_SINIRI,
+  asamaBul,
   BASLIK_SINIRI,
   EN_COK_KONTENJAN,
   etkinlikKontrol,
   YER_SINIRI,
   type EtkinlikBilgisi,
 } from "../etkinlik/kurallar.ts";
-import { ayinGunu, kisaTarih, turkiyeSaati, turkiyeSaatinden, uzunTarih } from "../etkinlik/zaman.ts";
+import { ayinGunu, haftaninSonu, kisaTarih, turkiyeSaati, turkiyeSaatinden, uzunTarih } from "../etkinlik/zaman.ts";
 import { kulupAdiAnahtari } from "../kulup/kurallar.ts";
 import { yetkiKaldir } from "../kulup/islemler.ts";
 import { testAyari, testGirisi } from "./test-girisi.ts";
@@ -37,7 +41,7 @@ function kontrol(degisen: Record<string, string> = {}) {
   for (const [ad, deger] of Object.entries({ ...GECERLI, ...degisen })) form.set(ad, deger);
   return etkinlikKontrol(form, SIMDI);
 }
-function bilgi(degisen: Record<string, string> = {}): EtkinlikBilgisi {
+function gecerli(degisen: Record<string, string> = {}): EtkinlikBilgisi {
   const sonuc = kontrol(degisen);
   if ("hatalar" in sonuc) throw new Error(JSON.stringify(sonuc.hatalar));
   return sonuc.bilgi;
@@ -49,7 +53,7 @@ const hatalar = (degisen: Record<string, string>) => {
 
 describe("etkinlik bilgileri", () => {
   test("geçerli bilgiler kabul edilir, saatler Türkiye saatidir", () => {
-    expect(bilgi()).toMatchObject({
+    expect(gecerli()).toMatchObject({
       baslik: "Bahar konseri",
       baslangic: new Date("2027-03-14T16:00Z"),
       bitis: new Date("2027-03-14T18:00Z"),
@@ -79,7 +83,7 @@ describe("etkinlik bilgileri", () => {
     (kontenjan) => expect(hatalar({ kontenjan })).toEqual(["kontenjan"]),
   );
   test.each(["1", " 7 ", String(EN_COK_KONTENJAN)])("kontenjan kabul edilir: %j", (kontenjan) =>
-    expect(bilgi({ kontenjan }).kontenjan).toBe(Number(kontenjan)),
+    expect(gecerli({ kontenjan }).kontenjan).toBe(Number(kontenjan)),
   );
 
   test.each([
@@ -96,7 +100,7 @@ describe("etkinlik bilgileri", () => {
   });
 
   test("açıklamanın satırları korunur, fazla boşluğu silinir", () => {
-    expect(bilgi({ aciklama: "\r\n Bir \u0000  iki\r\n\r\n\r\n\r\nüç \r\n" }).aciklama).toBe("Bir iki\n\nüç");
+    expect(gecerli({ aciklama: "\r\n Bir \u0000  iki\r\n\r\n\r\n\r\nüç \r\n" }).aciklama).toBe("Bir iki\n\nüç");
   });
 
   test.each(["yok", "Mavi", "<svg onload=alert(1)>", "#2449D8", "__proto__", "constructor"])(
@@ -143,7 +147,33 @@ test("tarih seçilmeden ya da yarım yazılınca afişte tarih olmaz", () => {
   expect(ayinGunu("")).toBeUndefined();
 });
 
-describe("taslak işlemleri", () => {
+test.each([
+  ["2027-03-14T23:59", "2027-03-15T00:00"], // Pazar
+  ["2027-03-15T00:00", "2027-03-22T00:00"], // Pazartesi
+  ["2027-03-17T12:00", "2027-03-22T00:00"],
+  ["2026-12-31T23:30", "2027-01-04T00:00"],
+])("hafta pazartesi 00.00'da biter: %s", (simdi, son) =>
+  expect(turkiyeSaati(haftaninSonu(turkiyeSaatinden(simdi)!))).toBe(son),
+);
+
+test("başladı ve bitti saatten hesaplanır, taslak ve iptal hep aynı kalır", () => {
+  const saatler = { baslangic: new Date("2027-03-14T16:00Z"), bitis: new Date("2027-03-14T18:00Z") };
+  const bul = (durum: "taslak" | "yayinda" | "iptal", an: string) => asamaBul({ durum, ...saatler }, new Date(an));
+  expect(bul("yayinda", "2027-03-14T15:59:59Z")).toBe("yayinda");
+  expect(bul("yayinda", "2027-03-14T16:00Z")).toBe("basladi");
+  expect(bul("yayinda", "2027-03-14T17:59:59Z")).toBe("basladi");
+  expect(bul("yayinda", "2027-03-14T18:00Z")).toBe("bitti");
+  for (const an of ["2027-03-14T15:00Z", "2027-03-14T17:00Z", "2028-01-01T00:00Z"]) {
+    expect(bul("taslak", an)).toBe("taslak");
+    expect(bul("iptal", an)).toBe("iptal");
+  }
+});
+
+// Her test birçok sorguyu sırayla yapar, yavaş ağda 30 saniyeyi geçebilir. Birlikte çalışırlar, hepsi uzamaz.
+describe("etkinlik işlemleri", { concurrent: true, timeout: 90_000 }, () => {
+  // İşlemler gerçek saate bakar, bu yüzden buradaki etkinlikler çok ileridedir.
+  const bilgi = (degisen: Record<string, string> = {}) =>
+    gecerli({ baslangic: "2100-03-14T19:00", bitis: "2100-03-14T21:00", ...degisen });
   let t: Awaited<ReturnType<typeof testGirisi>>;
   beforeAll(async () => {
     t = await testGirisi(testAyari());
@@ -176,7 +206,7 @@ describe("taslak işlemleri", () => {
     const secili = (await taslakEkle(kulup.id, yetkili.id, bilgi({ sekil: "konser", renk: "mor" })))!;
     expect(await satir(secili)).toMatchObject({ posterShape: "konser", posterColor: "mor" });
 
-    expect(await taslakDuzelt(secili, yetkili.id, 1, bilgi({ baslik: "Yeni ad" }))).toBe("tamam");
+    expect(await etkinlikDuzelt(secili, yetkili.id, 1, bilgi({ baslik: "Yeni ad" }))).toBe("tamam");
     expect(await satir(secili)).toMatchObject({ title: "Yeni ad", posterShape: "konser", posterColor: "mor", version: 2 });
   });
 
@@ -187,27 +217,53 @@ describe("taslak işlemleri", () => {
     const id = (await taslakEkle(b.kulup.id, b.yetkili.id, bilgi()))!;
     const once = await satir(id);
 
-    for (const kisi of [a.yetkili, yonetici]) {
-      expect(await taslakEkle(b.kulup.id, kisi.id, bilgi())).toBeNull();
-      expect(await yetkiliTaslagi(id, kisi.id)).toBeNull();
-      expect(await taslaklariGetir(b.kulup.id, kisi.id)).toEqual([]);
-      expect(await taslakDuzelt(id, kisi.id, 1, bilgi({ baslik: "Ele geçirildi" }))).toBe("yok");
-      expect(await taslakSil(id, kisi.id)).toBe(false);
-      // Olmayan taslağın yanıtı da aynıdır.
-      expect(await taslakDuzelt(randomUUID(), kisi.id, 1, bilgi())).toBe("yok");
-      expect(await taslakSil(randomUUID(), kisi.id)).toBe(false);
-    }
+    const bos = { taslaklar: [], yayindakiler: [], gecmis: [] };
+    await Promise.all(
+      [a.yetkili, yonetici].map(async ({ id: kisiId }) => {
+        expect(
+          await Promise.all([
+            taslakEkle(b.kulup.id, kisiId, bilgi()),
+            etkinligiGetir(id, kisiId),
+            kulubunEtkinlikleri(b.kulup.id, kisiId),
+            etkinlikDuzelt(id, kisiId, 1, bilgi({ baslik: "Ele geçirildi" })),
+            taslakYayinla(id, kisiId, 1),
+            etkinlikIptal(id, kisiId, 1),
+            taslakSil(id, kisiId),
+            // Olmayan taslağın yanıtı da aynıdır.
+            etkinligiGetir(randomUUID(), kisiId),
+            etkinlikDuzelt(randomUUID(), kisiId, 1, bilgi()),
+            taslakSil(randomUUID(), kisiId),
+          ]),
+        ).toEqual([null, null, bos, "yok", "yok", "yok", "yok", null, "yok", "yok"]);
+      }),
+    );
     expect(await satir(id)).toEqual(once);
-    expect(await taslaklariGetir(b.kulup.id, b.yetkili.id)).toHaveLength(1);
+    expect((await kulubunEtkinlikleri(b.kulup.id, b.yetkili.id)).taslaklar).toHaveLength(1);
+
+    // Yayınlanınca herkes görür, ama yetki yine yalnızca kulübündür.
+    expect(await taslakYayinla(id, b.yetkili.id, 1)).toBe("tamam");
+    for (const kisiId of [null, a.yetkili.id, yonetici.id]) {
+      expect(await etkinligiGetir(id, kisiId)).toMatchObject({ id, asama: "yayinda", yetkili: false });
+    }
+    for (const kisi of [a.yetkili, yonetici]) {
+      expect(await etkinlikDuzelt(id, kisi.id, 2, bilgi({ baslik: "Ele geçirildi" }))).toBe("yok");
+      expect(await etkinlikIptal(id, kisi.id, 2)).toBe("yok");
+    }
+    expect(await satir(id)).toEqual({ ...once, status: "yayinda", version: 2 });
   });
 
   test("yetkisi kaldırılan kişi hemen işlem yapamaz", async () => {
     const { kulup, yetkili } = await yetkiliyleKulup("Eski");
     const id = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
+    const yayinda = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
+    expect(await taslakYayinla(yayinda, yetkili.id, 1)).toBe("tamam");
     await yetkiKaldir(kulup.id, yetkili.id);
+    expect(await taslakYayinla(id, yetkili.id, 1)).toBe("yok");
+    expect(await etkinlikIptal(yayinda, yetkili.id, 2)).toBe("yok");
+    expect(await satir(yayinda)).toMatchObject({ status: "yayinda", version: 2 });
     expect(await taslakEkle(kulup.id, yetkili.id, bilgi())).toBeNull();
-    expect(await taslakDuzelt(id, yetkili.id, 1, bilgi({ baslik: "Geç" }))).toBe("yok");
-    expect(await taslakSil(id, yetkili.id)).toBe(false);
+    expect(await etkinlikDuzelt(id, yetkili.id, 1, bilgi({ baslik: "Geç" }))).toBe("yok");
+    expect(await taslakSil(id, yetkili.id)).toBe("yok");
     expect(await satir(id)).toMatchObject({ title: "Bahar konseri" });
   });
 
@@ -215,21 +271,238 @@ describe("taslak işlemleri", () => {
     const { kulup, yetkili } = await yetkiliyleKulup("Yarış");
     const id = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
     const adlar = ["Birinci", "İkinci", "Üçüncü"];
-    const sonuclar = await Promise.all(adlar.map((baslik) => taslakDuzelt(id, yetkili.id, 1, bilgi({ baslik }))));
+    const sonuclar = await Promise.all(adlar.map((baslik) => etkinlikDuzelt(id, yetkili.id, 1, bilgi({ baslik }))));
     expect(sonuclar.toSorted()).toEqual(["degisti", "degisti", "tamam"]);
     expect(await satir(id)).toMatchObject({ title: adlar[sonuclar.indexOf("tamam")], version: 2 });
   });
 
-  test("yalnızca taslak düzeltilir ve silinir", async () => {
+  const DAKIKA = 60_000;
+  const sonra = (dakika: number) => new Date(Date.now() + dakika * DAKIKA);
+  /** Durumu ve saatleri doğrudan yazar: geçmiş etkinlik uygulamadan açılamaz. */
+  async function etkinlikAc(clubId: string, degisen: Partial<typeof event.$inferInsert>) {
+    const { baslik, aciklama, yer, baslangic, bitis, kontenjan } = bilgi();
+    const [{ id }] = await t.db
+      .insert(event)
+      .values({
+        clubId,
+        title: baslik,
+        description: aciklama,
+        place: yer,
+        startsAt: baslangic,
+        endsAt: bitis,
+        capacity: kontenjan,
+        posterShape: "duz",
+        posterColor: "mavi",
+        ...degisen,
+      })
+      .returning({ id: event.id });
+    return id;
+  }
+
+  test("yayınlanan etkinlik düzenlenir ve iptal edilir, silinemez; iptal geri alınamaz", async () => {
     const { kulup, yetkili } = await yetkiliyleKulup("Durum");
     const id = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
-    await t.db.update(event).set({ status: "yayinda" }).where(eq(event.id, id));
-    expect(await taslakDuzelt(id, yetkili.id, 1, bilgi({ baslik: "Yeni" }))).toBe("yok");
-    expect(await taslakSil(id, yetkili.id)).toBe(false);
-    expect(await taslaklariGetir(kulup.id, yetkili.id)).toEqual([]);
-    await t.db.update(event).set({ status: "taslak" }).where(eq(event.id, id));
-    expect(await taslakSil(id, yetkili.id)).toBe(true);
-    expect(await satir(id)).toBeUndefined();
+    expect(await etkinlikIptal(id, yetkili.id, 1)).toBe("degisti"); // Taslak iptal edilmez, silinir.
+    expect(await taslakYayinla(id, yetkili.id, 1)).toBe("tamam");
+    expect(await taslakSil(id, yetkili.id)).toBe("yayinlanmis");
+    expect(await etkinlikDuzelt(id, yetkili.id, 2, bilgi({ baslik: "Yeni" }))).toBe("tamam");
+    expect(await satir(id)).toMatchObject({ title: "Yeni", status: "yayinda", version: 3 });
+    expect(await etkinlikIptal(id, yetkili.id, 3)).toBe("tamam");
+
+    const iptalli = await satir(id);
+    expect(iptalli).toMatchObject({ status: "iptal", version: 4 });
+    for (const surum of [3, 4]) {
+      expect(await taslakYayinla(id, yetkili.id, surum)).toBe("degisti");
+      expect(await etkinlikDuzelt(id, yetkili.id, surum, bilgi({ baslik: "Geri al" }))).toBe("iptal");
+      expect(await etkinlikIptal(id, yetkili.id, surum)).toBe("iptal");
+    }
+    expect(await taslakSil(id, yetkili.id)).toBe("yayinlanmis");
+    expect(await satir(id)).toEqual(iptalli);
+
+    const taslak = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
+    expect(await taslakSil(taslak, yetkili.id)).toBe("tamam");
+    expect(await satir(taslak)).toBeUndefined();
+  });
+
+  test("geçmiş tarihli taslak yayınlanamaz, hiçbir etkinlik geçmişe alınamaz", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Geçmiş");
+    const gecmis = await etkinlikAc(kulup.id, { startsAt: sonra(-1), endsAt: sonra(60) });
+    expect(await taslakYayinla(gecmis, yetkili.id, 1)).toBe("gecmis");
+    expect(await satir(gecmis)).toMatchObject({ status: "taslak", version: 1 });
+    // Tarihi düzeltilince yayınlanır.
+    expect(await etkinlikDuzelt(gecmis, yetkili.id, 1, bilgi())).toBe("tamam");
+    expect(await taslakYayinla(gecmis, yetkili.id, 2)).toBe("tamam");
+    expect(await etkinlikDuzelt(gecmis, yetkili.id, 3, { ...bilgi(), baslangic: sonra(-1) })).toBe("gecmis");
+    expect(await satir(gecmis)).toMatchObject({ startsAt: bilgi().baslangic, version: 3 });
+  });
+
+  test("başlayan etkinlik düzenlenemez ama iptal edilir, biten iptal de edilemez", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Zaman");
+    const baslayan = await etkinlikAc(kulup.id, { status: "yayinda", startsAt: sonra(-1), endsAt: sonra(60) });
+    const biten = await etkinlikAc(kulup.id, { status: "yayinda", startsAt: sonra(-60), endsAt: sonra(-1) });
+    expect(await etkinlikDuzelt(baslayan, yetkili.id, 1, bilgi())).toBe("basladi");
+    expect(await etkinlikDuzelt(biten, yetkili.id, 1, bilgi())).toBe("bitti");
+    expect(await etkinlikIptal(biten, yetkili.id, 1)).toBe("bitti");
+    expect(await etkinlikIptal(baslayan, yetkili.id, 1)).toBe("tamam");
+    expect(await satir(biten)).toMatchObject({ status: "yayinda", version: 1 });
+  });
+
+  /** Satırları kilitleyip `once`yi yapar. `basla`nın işlemleri kilidi beklerken `arada`yı yapar, sonra bırakır. */
+  async function kilitliyken<S extends unknown[]>(
+    idler: string[],
+    basla: () => { [K in keyof S]: Promise<S[K]> },
+    arada: (tx: Pick<typeof t.db, "update">) => Promise<unknown>,
+    once: (tx: Pick<typeof t.db, "update">) => Promise<unknown> = async () => {},
+  ): Promise<S> {
+    let isler!: { [K in keyof S]: Promise<S[K]> };
+    await t.db.transaction(async (tx) => {
+      await tx.select().from(event).where(inArray(event.id, idler)).for("update");
+      const { pid } = (await tx.execute(sql`select pg_backend_pid() as pid`)).rows[0];
+      await once(tx);
+      isler = basla();
+      await vi.waitFor(
+        async () => {
+          const { rows } = await t.db.execute(
+            sql`select count(*)::int as sayi from pg_stat_activity where ${pid}::int = any(pg_blocking_pids(pid))`,
+          );
+          expect(rows[0].sayi).toBe(isler.length);
+        },
+        { timeout: 10_000, interval: 100 },
+      );
+      await arada(tx);
+    });
+    return (await Promise.all(isler)) as S;
+  }
+
+  // Bu testler bağlantı tutar, sırayla çalışır.
+  test("düzenleme kilidi beklerken gelen iptal kazanır, iptal beklerken gelen düzenleme de", { concurrent: false }, async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Sıra");
+    const id = await etkinlikAc(kulup.id, { status: "yayinda" });
+    const [iptal] = await kilitliyken(
+      [id],
+      () => [etkinlikIptal(id, yetkili.id, 1)],
+      (tx) => tx.update(event).set({ title: "Düzenlendi", version: 2 }).where(eq(event.id, id)),
+    );
+    expect(iptal).toBe("degisti");
+    expect(await satir(id)).toMatchObject({ title: "Düzenlendi", status: "yayinda", version: 2 });
+
+    const [duzelt] = await kilitliyken(
+      [id],
+      () => [etkinlikDuzelt(id, yetkili.id, 2, bilgi({ baslik: "Geç kaldı" }))],
+      (tx) => tx.update(event).set({ status: "iptal", version: 3 }).where(eq(event.id, id)),
+    );
+    expect(duzelt).toBe("iptal");
+    expect(await satir(id)).toMatchObject({ title: "Düzenlendi", status: "iptal", version: 3 });
+  });
+
+  test("aynı anda gelen iptal ve düzenlemeden yalnızca biri yapılır", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Eşzamanlı");
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const id = await etkinlikAc(kulup.id, { status: "yayinda" });
+        const [iptal, duzelt] = await Promise.all([
+          etkinlikIptal(id, yetkili.id, 1),
+          etkinlikDuzelt(id, yetkili.id, 1, bilgi({ baslik: "Düzenlendi" })),
+        ]);
+        if (iptal === "tamam") {
+          expect(duzelt).toBe("iptal");
+          expect(await satir(id)).toMatchObject({ status: "iptal", title: "Bahar konseri", version: 2 });
+        } else {
+          expect([iptal, duzelt]).toEqual(["degisti", "tamam"]);
+          expect(await satir(id)).toMatchObject({ status: "yayinda", title: "Düzenlendi", version: 2 });
+        }
+      }),
+    );
+  });
+
+  test("aynı anda gelen yayınlama ve düzenlemeden yalnızca biri yapılır", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Yayın Yarışı");
+    const id = await etkinlikAc(kulup.id, {});
+    const sonuclar = await Promise.all([
+      taslakYayinla(id, yetkili.id, 1),
+      taslakYayinla(id, yetkili.id, 1),
+      etkinlikDuzelt(id, yetkili.id, 1, bilgi({ baslik: "Düzenlendi" })),
+    ]);
+    expect(sonuclar.toSorted()).toEqual(["degisti", "degisti", "tamam"]);
+    expect((await satir(id)).version).toBe(2);
+  });
+
+  test("kilit beklenirken etkinlik başlar ya da biterse işlem yapılmaz", { concurrent: false }, async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Kilit ve Saat");
+    const [yayinda, taslak, biten] = await Promise.all([
+      etkinlikAc(kulup.id, { status: "yayinda" }),
+      etkinlikAc(kulup.id, {}),
+      etkinlikAc(kulup.id, { status: "yayinda", startsAt: sonra(-60) }),
+    ]);
+    let an = 0;
+    const sonuc = await kilitliyken(
+      [yayinda, taslak, biten],
+      () => {
+        // İşlemler gerçekten bu andan önce gelmiş olmalı, yoksa deneme bir şey göstermez.
+        expect(Date.now()).toBeLessThan(an);
+        return [
+          etkinlikDuzelt(yayinda, yetkili.id, 1, bilgi()),
+          taslakYayinla(taslak, yetkili.id, 1),
+          etkinlikIptal(biten, yetkili.id, 1),
+        ];
+      },
+      () => new Promise((bitti) => setTimeout(bitti, Math.max(0, an - Date.now()) + 50)),
+      async (tx) => {
+        an = Date.now() + 4000;
+        await Promise.all([
+          tx.update(event).set({ startsAt: new Date(an) }).where(inArray(event.id, [yayinda, taslak])),
+          tx.update(event).set({ endsAt: new Date(an) }).where(eq(event.id, biten)),
+        ]);
+      },
+    );
+    expect(sonuc).toEqual(["basladi", "gecmis", "bitti"]);
+    expect(await satir(yayinda)).toMatchObject({ status: "yayinda", version: 1 });
+    expect(await satir(taslak)).toMatchObject({ status: "taslak", version: 1 });
+    expect(await satir(biten)).toMatchObject({ status: "yayinda", version: 1 });
+  });
+
+  test("liste: yalnızca yayında ve bitmemiş olanlar, yakın tarihli önce, hafta hafta", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Liste");
+    const simdi = new Date("2100-03-10T09:00Z"); // Çarşamba
+    const ac = (title: string, startsAt: string, degisen: Partial<typeof event.$inferInsert> = {}) =>
+      etkinlikAc(kulup.id, {
+        title,
+        status: "yayinda",
+        startsAt: new Date(startsAt),
+        endsAt: new Date(Date.parse(startsAt) + 60 * DAKIKA),
+        ...degisen,
+      });
+    await ac("Pazartesi", "2100-03-14T21:00Z"); // Türkiye'de pazartesi 00.00
+    await ac("Pazar", "2100-03-14T20:59Z");
+    await ac("Yarın", "2100-03-11T09:00Z");
+    await ac("Sürüyor", "2100-03-10T08:30Z");
+    await ac("Bitti", "2100-03-10T08:00Z");
+    await ac("Taslak", "2100-03-11T09:00Z", { status: "taslak" });
+    await ac("İptal", "2100-03-11T09:00Z", { status: "iptal" });
+    const { buHafta, dahaSonra } = await yayindakileriGetir(simdi);
+    const adlar = (liste: typeof buHafta) => liste.filter((e) => e.kulup.id === kulup.id).map((e) => e.baslik);
+    expect(adlar(buHafta)).toEqual(["Sürüyor", "Yarın", "Pazar"]);
+    expect(adlar(dahaSonra)).toEqual(["Pazartesi"]);
+    expect((await kulubunEtkinlikleri(kulup.id, yetkili.id)).taslaklar).toHaveLength(1);
+  });
+
+  test("kulüp sayfasındaki gruplar", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Gruplar");
+    await etkinlikAc(kulup.id, { title: "Eski taslak", startsAt: sonra(-60), endsAt: sonra(-1) });
+    await etkinlikAc(kulup.id, { title: "Yayında", status: "yayinda" });
+    await etkinlikAc(kulup.id, { title: "Sürüyor", status: "yayinda", startsAt: sonra(-1), endsAt: sonra(60) });
+    await etkinlikAc(kulup.id, { title: "Bitti", status: "yayinda", startsAt: sonra(-60), endsAt: sonra(-1) });
+    await etkinlikAc(kulup.id, { title: "İptal", status: "iptal" });
+    const gruplar = await kulubunEtkinlikleri(kulup.id, yetkili.id);
+    expect(Object.values(gruplar).map((g) => g.map((e) => e.baslik))).toEqual([
+      ["Eski taslak"],
+      ["Sürüyor", "Yayında"],
+      ["İptal", "Bitti"],
+    ]);
+  });
+
+  test.each(["", "yok", "\u0000", "' or 1=1 --", "a".repeat(50)])("kimlik olamayacak adres hata vermez: %j", async (id) => {
+    expect(await etkinligiGetir(id, null)).toBeNull();
   });
 
   test("bitiş ve kontenjan kuralını veritabanı da korur, etkinliği olan kulüp silinemez", async () => {
