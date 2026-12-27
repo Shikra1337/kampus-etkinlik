@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { testUtils, type TestHelpers } from "better-auth/plugins";
-import { eq, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { testAdresi } from "../db/adres.ts";
 import { havuzAc } from "../db/havuz.ts";
@@ -58,7 +58,10 @@ export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
       await db.update(schema.user).set({ isAdmin }).where(eq(schema.user.id, id));
     },
     async kapat() {
-      await db.delete(schema.club).where(like(schema.club.nameKey, `%${kulupEki}%`));
+      const kulupler = like(schema.club.nameKey, `%${kulupEki}%`);
+      const kimlikler = db.select({ id: schema.club.id }).from(schema.club).where(kulupler);
+      await db.delete(schema.event).where(inArray(schema.event.clubId, kimlikler));
+      await db.delete(schema.club).where(kulupler);
       for (const id of kisiler) await db.delete(schema.user).where(eq(schema.user.id, id));
       await havuz.end();
     },

@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import { yoneticiGerekli } from "../../../../giris/oturum.ts";
 import { kulupGetir, yetkilileriGetir } from "../../../../kulup/islemler.ts";
+import { OnayliDugme } from "../../../../tasarim/onayli-dugme.tsx";
 import { SayfaBasligi } from "../../../../tasarim/sayfa-basligi.tsx";
 import { yoneticiBasligi } from "../../baslik.ts";
 import { kulupDuzelt, yetkiKaldir, yetkiliAta } from "../../eylemler.ts";
 import { KulupFormu } from "../kulup-formu.tsx";
-import { YetkiKaldirma } from "./yetki-kaldirma.tsx";
 import { YetkiliFormu } from "./yetkili-formu.tsx";
 
 export const generateMetadata = () => yoneticiBasligi("Kulübü düzenle");
@@ -41,7 +41,14 @@ export default async function KulupSayfasi({ params }: PageProps<"/yonetici/kulu
                   <p className="font-medium">{kisi.ad}</p>
                   <p className="text-sm">{kisi.eposta}</p>
                 </div>
-                <YetkiKaldirma eylem={yetkiKaldir.bind(null, id, kisi.id)} kisi={kisi.ad} kulup={kulup.ad} />
+                <OnayliDugme
+                  eylem={yetkiKaldir.bind(null, id, kisi.id)}
+                  dugme="Yetkiyi kaldır"
+                  neyi={kisi.ad}
+                  soru="Yetki kaldırılsın mı?"
+                >
+                  {kisi.ad} artık {kulup.ad} için işlem yapamaz. İstersen sonra yeniden yetkili yapabilirsin.
+                </OnayliDugme>
               </li>
             ))}
           </ul>

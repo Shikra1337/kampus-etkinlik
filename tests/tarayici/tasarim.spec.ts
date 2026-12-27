@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { club } from "../../db/schema.ts";
+import { club, clubMember, event } from "../../db/schema.ts";
 import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { test } from "./oturum.ts";
 
@@ -93,9 +93,10 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
     await expect(page).toHaveURL(yol);
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.getByText("…", { exact: true })).toHaveCount(0);
-    const kucukler = await page.locator("a, button, input:not([type=hidden])").evaluateAll((liste) =>
+    const kucukler = await page.locator("a, button, textarea, input:not([type=hidden])").evaluateAll((liste) =>
       liste
-        .map((e) => ({ e, k: e.getBoundingClientRect() }))
+        // Afişteki başlık linki afişin tamamını kaplar.
+        .map((e) => ({ e, k: (e.closest("[data-afis] h2")?.closest("[data-afis]") ?? e).getBoundingClientRect() }))
         .filter(({ k }) => k.width < 44 || k.height < 44)
         .map(({ e, k }) => `${e.outerHTML} ${k.width}x${k.height}`),
     );
@@ -111,10 +112,32 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   await context.addCookies((await t.oturumAc("Ayşe Yılmaz")).cerezler);
   for (const yol of ["/", "/profil"]) await kontrol(yol);
 
-  await context.addCookies((await t.oturumAc("Ayşe Yılmaz", { yonetici: true })).cerezler);
+  const yonetici = await t.oturumAc("Ayşe Yılmaz", { yonetici: true });
+  await context.addCookies(yonetici.cerezler);
   const name = t.kulupAdi("Uluslararası Öğrenci Toplulukları Buluşması");
   const [{ id }] = await t.db.insert(club).values({ name, nameKey: kulupAdiAnahtari(name) }).returning();
   for (const yol of ["/", "/yonetici", "/yonetici/kulup/yeni", `/yonetici/kulup/${id}`]) await kontrol(yol);
+
+  await t.db.insert(clubMember).values({ clubId: id, userId: yonetici.id });
+  const [taslak] = await t.db
+    .insert(event)
+    .values({
+      clubId: id,
+      title: "Çekoslovakyalılaştıramadıklarımızdan ".repeat(2).trim(),
+      description: "uzunkelime".repeat(50),
+      place: "Mühendislik".repeat(9),
+      startsAt: new Date("2100-03-14T16:00Z"),
+      endsAt: new Date("2100-03-14T18:00Z"),
+      capacity: 1000,
+      posterShape: "duz",
+      posterColor: "sari",
+    })
+    .returning();
+  const kulupYollari = ["/", "/kulup", `/kulup/${id}`, `/kulup/${id}/yeni`];
+  for (const yol of [...kulupYollari, `/etkinlik/${taslak.id}`, `/etkinlik/${taslak.id}/duzenle`]) {
+    await kontrol(yol);
+    expect(await tasanlar(page), yol).toEqual([]);
+  }
 });
 
 test("/tasarim arama motorlarına kapalıdır, diğer sayfalar değildir", async ({ page }) => {

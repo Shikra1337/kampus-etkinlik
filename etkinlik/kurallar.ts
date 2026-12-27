@@ -1,0 +1,92 @@
+import { adDuzelt } from "../giris/ad.ts";
+import { renkMi, sekilMi, type RenkAnahtari, type SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
+import { turkiyeSaatinden } from "./zaman.ts";
+
+export const BASLIK_SINIRI = 80;
+export const YER_SINIRI = 100;
+export const ACIKLAMA_SINIRI = 2000;
+export const EN_COK_KONTENJAN = 1000;
+
+/** Formdaki hali: hepsi yazıdır, saatler Türkiye saatidir. */
+export type EtkinlikFormu = {
+  baslik: string;
+  aciklama: string;
+  yer: string;
+  baslangic: string;
+  bitis: string;
+  kontenjan: string;
+  sekil: SekilAnahtari;
+  renk: RenkAnahtari;
+};
+
+/** Şekil ya da renk seçilmediyse o alan yoktur: yeni etkinlik kulübün afişini alır, var olanda değişmez. */
+export type EtkinlikBilgisi = {
+  baslik: string;
+  aciklama: string;
+  yer: string;
+  baslangic: Date;
+  bitis: Date;
+  kontenjan: number;
+  sekil?: SekilAnahtari;
+  renk?: RenkAnahtari;
+};
+
+export type EtkinlikHatalari = Partial<Record<keyof EtkinlikFormu, string>>;
+
+/** Satırları korur, satır içindeki fazla boşlukları ve art arda boş satırları siler. */
+function aciklamaDuzelt(aciklama: string): string {
+  return aciklama
+    .split(/\r\n?|\n/)
+    .map(adDuzelt)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Formdan gelen etkinlik bilgilerini kontrol eder. Bütün hatalar birlikte döner. */
+export function etkinlikKontrol(
+  form: FormData,
+  simdi = new Date(),
+): { bilgi: EtkinlikBilgisi } | { hatalar: EtkinlikHatalari } {
+  const oku = (ad: string) => {
+    const deger = form.get(ad);
+    return typeof deger === "string" ? deger : "";
+  };
+  const hatalar: EtkinlikHatalari = {};
+  const uzunluk = (alan: "baslik" | "yer" | "aciklama", deger: string, sinir: number) => {
+    const fazla = [...deger].length - sinir;
+    if (fazla > 0) hatalar[alan] = `En fazla ${sinir} karakter olabilir, ${fazla} karakter fazla.`;
+  };
+
+  const baslik = adDuzelt(oku("baslik"));
+  if (!/[\p{L}\p{N}]/u.test(baslik)) hatalar.baslik = "Etkinliğin adını yaz.";
+  uzunluk("baslik", baslik, BASLIK_SINIRI);
+
+  const yer = adDuzelt(oku("yer"));
+  if (!/[\p{L}\p{N}]/u.test(yer)) hatalar.yer = "Etkinliğin yerini yaz.";
+  uzunluk("yer", yer, YER_SINIRI);
+
+  const aciklama = aciklamaDuzelt(oku("aciklama"));
+  uzunluk("aciklama", aciklama, ACIKLAMA_SINIRI);
+
+  const baslangic = turkiyeSaatinden(oku("baslangic"));
+  const bitis = turkiyeSaatinden(oku("bitis"));
+  if (!baslangic) hatalar.baslangic = "Başlangıç gününü ve saatini seç.";
+  else if (baslangic <= simdi) hatalar.baslangic = "Başlangıç geçmişte olamaz.";
+  if (!bitis) hatalar.bitis = "Bitiş gününü ve saatini seç.";
+  else if (baslangic && bitis <= baslangic) hatalar.bitis = "Bitiş, başlangıçtan sonra olmalı.";
+
+  const kontenjanYazisi = oku("kontenjan").trim();
+  const kontenjan = /^\d+$/.test(kontenjanYazisi) ? Number(kontenjanYazisi) : 0;
+  if (kontenjan < 1 || kontenjan > EN_COK_KONTENJAN) {
+    hatalar.kontenjan = `Kontenjan 1 ile ${EN_COK_KONTENJAN} arasında bir tam sayı olmalı.`;
+  }
+
+  const sekil = form.get("sekil") || undefined;
+  const renk = form.get("renk") || undefined;
+  if (sekil !== undefined && !sekilMi(sekil)) return { hatalar: { ...hatalar, sekil: "Bu şekil listede yok." } };
+  if (renk !== undefined && !renkMi(renk)) return { hatalar: { ...hatalar, renk: "Bu renk listede yok." } };
+
+  if (!baslangic || !bitis || Object.keys(hatalar).length > 0) return { hatalar };
+  return { bilgi: { baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk } };
+}

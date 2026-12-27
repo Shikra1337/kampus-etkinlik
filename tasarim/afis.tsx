@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AfisCizimi, RENKLER, type RenkAnahtari, type SekilAnahtari } from "./afis-sekilleri.tsx";
 
@@ -11,8 +12,10 @@ export type AfisBilgisi = {
   ust?: ReactNode;
   /** Başlığın altındaki satır, örneğin kalan yer. */
   alt?: ReactNode;
-  /** En alttaki düğme. */
+  /** En alttaki düğme ya da düğmeler. */
   dugme?: ReactNode;
+  /** Verilirse afişin her yeri bu adrese gider, düğmeler ayrı kalır. */
+  yol?: string;
 };
 
 /** Afişin şekli. Düz renkte onun yerine gün sayısı aynı alana büyük ve soluk yazılır. */
@@ -60,6 +63,7 @@ export function Afis({
   ust,
   alt,
   dugme,
+  yol,
   buyuk = false,
 }: AfisBilgisi & { buyuk?: boolean }) {
   // En uzun kelime satıra sığana kadar başlık küçülür. 13px'te de sığmazsa kelime bölünür.
@@ -68,7 +72,7 @@ export function Afis({
   return (
     <article
       data-afis
-      className="@container h-full overflow-hidden md:rounded-2xl"
+      className="@container relative h-full overflow-hidden md:rounded-2xl"
       style={{ backgroundColor: RENKLER[renk].zemin, color: RENKLER[renk].yazi }}
     >
       <div className={`flex h-full ${buyuk ? "min-h-52" : "min-h-35 md:min-h-60 md:flex-col"}`}>
@@ -83,10 +87,19 @@ export function Afis({
             className={`w-full font-baslik leading-[1.08] font-bold wrap-anywhere text-[length:max(13px,min(var(--boy),calc(var(--alan)/(var(--harf)*0.82))))] ${enBuyukBoy(baslik, buyuk)}`}
             style={{ "--harf": enUzunKelime } as CSSProperties}
           >
-            {baslik}
+            {yol ? (
+              <Link
+                href={yol}
+                className="after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-8 focus-visible:after:outline-current focus-visible:after:rounded-2xl"
+              >
+                {baslik}
+              </Link>
+            ) : (
+              baslik
+            )}
           </h2>
           {alt && <p className="text-sm font-medium">{alt}</p>}
-          {dugme && <div className="mt-auto pt-3">{dugme}</div>}
+          {dugme && <div className="relative mt-auto pt-3">{dugme}</div>}
         </div>
         <AfisSekli
           sekil={sekil}

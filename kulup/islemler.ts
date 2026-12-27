@@ -1,5 +1,5 @@
-// Kulüplerin veritabanı işlemleri. Yetki burada kontrol edilmez: çağıran her sayfa ve işlem
-// önce yoneticiGerekli() çağırır (giris/oturum.ts).
+// Kulüplerin veritabanı işlemleri. Kulübü ve yetkilileri değiştirenler yetkiyi kendileri kontrol etmez:
+// çağıran her sayfa ve işlem önce yoneticiGerekli() çağırır (giris/oturum.ts).
 import { and, count, eq } from "drizzle-orm";
 import { getDb } from "../db/index.ts";
 import { club, clubMember, user } from "../db/schema.ts";
@@ -12,7 +12,7 @@ const alanlar = ({ ad, sekil, renk }: KulupBilgisi) => ({
   posterColor: renk,
 });
 
-const KULUP = { id: club.id, ad: club.name, sekil: club.posterShape, renk: club.posterColor };
+export const KULUP = { id: club.id, ad: club.name, sekil: club.posterShape, renk: club.posterColor };
 
 export async function kulupleriGetir() {
   const kulupler = await getDb()
@@ -91,7 +91,34 @@ export async function yetkiKaldir(kulupId: string, kisiId: string): Promise<void
   await getDb().delete(clubMember).where(uyelik(kulupId, kisiId));
 }
 
-/** Kulüp işlemlerinin yetki kontrolü (2.2'den itibaren). Saklanmaz, her seferinde veritabanından okunur. */
-export async function kulupYetkilisiMi(kulupId: string, kisiId: string): Promise<boolean> {
-  return (await getDb().$count(clubMember, uyelik(kulupId, kisiId))) > 0;
+/**
+ * Kulüp yetkisi. Saklanmaz, her seferinde veritabanından okunur.
+ * Bir transaction içinde kontrol edilecekse `db` olarak o verilir.
+ */
+export async function kulupYetkilisiMi(
+  kulupId: string,
+  kisiId: string,
+  db: Pick<ReturnType<typeof getDb>, "$count"> = getDb(),
+): Promise<boolean> {
+  return (await db.$count(clubMember, uyelik(kulupId, kisiId))) > 0;
+}
+
+/** Kişinin yetkili olduğu kulüpler. */
+export async function kisininKulupleri(kisiId: string) {
+  const kulupler = await getDb()
+    .select(KULUP)
+    .from(club)
+    .innerJoin(clubMember, eq(clubMember.clubId, club.id))
+    .where(eq(clubMember.userId, kisiId));
+  return kulupler.sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+}
+
+/** Kulüp yoksa da kişi o kulübün yetkilisi değilse de null döner. */
+export async function yetkiliKulubu(kulupId: string, kisiId: string) {
+  const [kulup] = await getDb()
+    .select(KULUP)
+    .from(club)
+    .innerJoin(clubMember, eq(clubMember.clubId, club.id))
+    .where(uyelik(kulupId, kisiId));
+  return kulup ?? null;
 }

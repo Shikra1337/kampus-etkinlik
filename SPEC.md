@@ -51,6 +51,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 - Yöneticilik yalnızca bilgisayardaki bir komutla verilir ve aynı komutla geri alınır (2.1). E-posta koda yazılmaz, siteden kimse yönetici olamaz.
 - Yönetici sayfası: kulüp ekle, kulübün adını ve afişini düzelt, e-postayla yetkili ata, yetkiyi kaldır. Atanacak kişi önce bir kez giriş yapmış olmalıdır, yapmadıysa sayfa bunu açıkça yazar.
 - Yönetici olmayan kişi (ziyaretçi dahil) yönetici sayfalarında "bulunamadı" görür. Yönetici sayfasının linkini yalnızca yönetici görür.
+- Yetkili, kulüplerine ana sayfada yalnızca kendisinin gördüğü "Kulüplerim" linkinden ulaşır. Birden fazla kulübü olabilir.
 - Aynı adla ikinci kulüp olamaz. Büyük küçük harf, fazla boşluk ve `ı`/`i` farkı sayılmaz.
 - Bütün yetki kontrolleri her istekte sunucuda, yalnızca sayfada değil **her işlemin içinde de** yapılır. Kaldırılan yetki hemen geçersiz olur.
 
@@ -69,6 +70,16 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 
 - **Bilgiler:** başlık, açıklama, yer, başlangıç, bitiş, kontenjan, görünürlük.
 - Başlık, açıklama, yer ve takma ad düz metin gösterilir. Linkler tıklanamaz, uzunluklar sınırlıdır.
+
+| Bilgi | Sınır |
+|---|---|
+| Başlık | En fazla 80 karakter |
+| Yer | En fazla 100 karakter |
+| Açıklama | En fazla 2000 karakter, boş bırakılabilir |
+| Kontenjan | 1 ile 1000 arası tam sayı |
+
+- Saatler bilgisayarın saat dilimi ne olursa olsun Türkiye saatiyle girilir ve gösterilir.
+- Aynı etkinliği iki kişi birden düzenlerse ikinci kaydeden, birincinin değişikliğini silemez: uyarı görür, yazdıkları ekranda kalır.
 - **Durumlar:** taslak → yayında → iptal edildi. "Bitti" saklanmaz, bitiş saatinden hesaplanır.
 - Yalnızca taslak silinir. Taslak, adresi bilinse bile yetkisiz kişiye açılmaz.
 - Bitiş başlangıçtan sonra olmalıdır. Geçmiş bir başlangıç yayınlarken de düzenlerken de kabul edilmez.
@@ -211,7 +222,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | `session`, `account`, `verification` | Better Auth'un kendi tabloları | 1.3 |
 | `club` | ad, `name_key` (adın harf farkı silinmiş hali, tekil), varsayılan afiş (`poster_shape`, `poster_color`; seçilmezse `duz` ve `mavi`), `is_demo` | 2.1 |
 | `club_member` | `club_id`, `user_id`; ikisi birlikte tekil | 2.1 |
-| `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
+| `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `version` (her kayıtta artar, eski formun üzerine yazmasını engeller), `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
 | `ticket` | `event_id`, `user_id`, `holder_name`, `status` (geçerli, kullanıldı, iptal), `qr_token` (tekil), `short_code` (tekil), kayıt anındaki yer ve saatler, `used_at`, `used_by` | 3.1, 3.2, 4.1 |
 | `app_setting` | demo açık/kapalı | 5.1 |
 | `demo_rate_limit` | IP, zaman aralığı, sayı | 5.1 |
@@ -228,11 +239,11 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Kötüye kullanım | Önlem | Kanıtlayan test |
 |---|---|---|
 | Öğrenci başkasının biletini açar | Sunucu bilet sahibini kontrol eder | 3.2: başkasının bileti "bulunamadı" verir |
-| Yetkili başka kulübün etkinliğini yönetir | Yetki kulüp üyeliğinden, her istekte okunur | 2.2: başka kulübün yetkilisi reddedilir |
+| Yetkili başka kulübün etkinliğini yönetir | Kulüp formdan değil veritabanındaki etkinlikten, yetki kulüp üyeliğinden, her istekte okunur | 2.2: A kulübünün yetkilisi, B kulübünün taslağını istekle değiştiremez ve silemez |
 | Kullanıcı kendini yönetici yapar | Yöneticilik yalnızca komutla verilir. Alan Better Auth'ta `input: false` olduğu için istekle gelen değer kabul edilmez | 2.1: istekle gönderilen `is_admin`, Better Auth'un kullanıcı güncelleme adresinde de işe yaramaz |
 | Yönetici işlemi, sayfa açılmadan doğrudan istekle çağrılır | Her işlem yöneticiliği kendi içinde, veritabanından kontrol eder | 2.1: yakalanan yönetici isteği başka hesapla gönderilince "bulunamadı" verir, hiçbir şey değişmez |
 | Yayın bağlantısı komut geçmişinde kalır | Komut bağlantıyı ve e-postayı kendisi sorar, yazılan bağlantı ekranda görünmez | 2.1: komut satırından verilen değer kabul edilmez |
-| Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür |
+| Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür, var olan ve olmayan adresin yanıtı aynıdır |
 | Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
@@ -357,23 +368,55 @@ shadcn/ui burada kurulur, yalnızca gereken parçaları eklenir ve [Tasarım](#t
 - Geliştirme mi yayın mı olduğunu yazar ve onay ister. Kişi zaten yöneticiyse aynı komut yöneticiliği geri alır.
 - Yayında yalnızca proje sahibi çalıştırır.
 
-- [ ] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz, "bulunamadı" görür.
-- [ ] Test: yönetici sayfasının linkini yalnızca yönetici görür.
-- [ ] Test: istekle gönderilen `is_admin` yok sayılır; Better Auth'un kullanıcı güncelleme adresinden de değiştirilemez.
-- [ ] Test: giriş yapmamış kişinin e-postası atanamaz ve nedeni yazılır; e-postadaki boşluk ve büyük harf sorun çıkarmaz.
-- [ ] Test: kaldırılan yetki ve geri alınan yöneticilik hemen geçersiz olur.
-- [ ] Test: listede olmayan şekil ya da renk reddedilir; seçilmezse kulüp düz mavi olur.
-- [ ] Test: aynı adla ikinci kulüp, harf farkıyla ya da aynı anda gelse bile eklenemez; ad ve afiş sonradan düzeltilebilir.
-- [ ] Test: seçilen ad, şekil ve renk afişte hemen görünür.
-- [ ] Test: yönetici komutu veritabanının türünü yazar, onaysız değişiklik yapmaz, yöneticiliği verir ve geri alır.
-- [ ] Kanıt: yönetici sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: komutla yönetici olur, kulüp ekler, yetkili atar ve kaldırırsın.
+- [x] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz, "bulunamadı" görür.
+- [x] Test: yönetici sayfasının linkini yalnızca yönetici görür.
+- [x] Test: istekle gönderilen `is_admin` yok sayılır; Better Auth'un kullanıcı güncelleme adresinden de değiştirilemez.
+- [x] Test: giriş yapmamış kişinin e-postası atanamaz ve nedeni yazılır; e-postadaki boşluk ve büyük harf sorun çıkarmaz.
+- [x] Test: kaldırılan yetki ve geri alınan yöneticilik hemen geçersiz olur.
+- [x] Test: listede olmayan şekil ya da renk reddedilir; seçilmezse kulüp düz mavi olur.
+- [x] Test: aynı adla ikinci kulüp, harf farkıyla ya da aynı anda gelse bile eklenemez; ad ve afiş sonradan düzeltilebilir.
+- [x] Test: seçilen ad, şekil ve renk afişte hemen görünür.
+- [x] Test: yönetici komutu veritabanının türünü yazar, onaysız değişiklik yapmaz, yöneticiliği verir ve geri alır.
+- [x] Kanıt: yönetici sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: komutla yönetici olur, kulüp ekler, yetkili atar ve kaldırırsın.
 
 #### 2.2 Taslak
+
+**Sayfalar**
+
+| Adres | İçindeki |
+|---|---|
+| `/kulup` | Kişinin yetkili olduğu kulüpler. Linki ana sayfadadır, yalnızca yetkili görür |
+| `/kulup/[id]` | Kulübün taslakları afiş olarak. Buradan eklenir, düzenlenir ve onay sorularak silinir |
+| `/kulup/[id]/yeni` | Yeni taslak formu |
+| `/etkinlik/[id]` | Taslağın kendisi. 2.3'te yayınlanınca herkese açılan sayfa da bu olur |
+| `/etkinlik/[id]/duzenle` | Düzenleme formu |
+
+**Yetki**
+- Kontrol hem sayfada hem her işlemin içinde, sunucuda yapılır. Kulüp formdan değil, veritabanındaki etkinlikten okunur.
+- Yetkisi kaldırılan kişi, açık kalan sayfasından da işlem yapamaz. Yönetici, o kulübün yetkilisi değilse yapamaz.
+- Yetkisiz kişi, var olan ve olmayan taslak adresinde aynı yanıtı alır.
+
+**Form**
+- Etkinlik kulübün afişiyle başlar. 2.1'deki renk ve şekil seçimi yeniden kullanılır, afiş canlı görünür. Düz renkte gün sayısı seçilen tarihten gelir.
+- Hata çıkınca, bağlantı kopsa bile, yazılanlar kaybolmaz.
+- Taslak başka yerde değiştiyse üzerine yazılmaz.
+- Görünürlük seçimi 2.3b'de, yayınlama 2.3'te gelir.
+
 - [ ] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.
+- [ ] Test: A kulübünün yetkilisi, B kulübünün taslağını istekle değiştiremez ve silemez, B kulübüne taslak ekleyemez.
+- [ ] Test: yetkisi kaldırılan kişi açık kalan sayfasından işlem yapamaz; kulübün yetkilisi olmayan yönetici de yapamaz.
+- [ ] Test: yetkisiz kişi, var olan ve olmayan taslak adresinde aynı yanıtı alır.
+- [ ] Test: "Kulüplerim" linkini yalnızca yetkili görür; birden fazla kulübü olan hepsine ulaşır.
 - [ ] Test: bitişi başlangıçtan önce olan ve kontenjanı 1'den küçük etkinlik reddedilir.
+- [ ] Test: başlangıcı geçmişte olan ve kontenjanı 1000'den büyük etkinlik reddedilir.
 - [ ] Test: açıklamadaki HTML ve link düz yazı olarak görünür; uzunluk sınırı çalışır.
 - [ ] Test: etkinlik kulübün afişiyle başlar; listede olmayan şekil ya da renk reddedilir.
+- [ ] Test: afiş yazdıkça ve seçtikçe değişir; düz renkte seçilen tarihin günü yazar.
+- [ ] Test: tarayıcının ve sunucunun saat dilimi farklıyken de girilen ve görünen saat Türkiye saatidir.
+- [ ] Test: hata çıkınca yazılanlar kaybolmaz; başka yerde değişen taslağın üzerine yazılmaz.
+- [ ] Test: silme onay sorar, vazgeçilirse taslak kalır.
+- [ ] Kanıt: yeni sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: taslak oluşturur, düzenler ve silersin.
 
 #### 2.3 Yayınlama, liste, iptal
@@ -505,4 +548,5 @@ Demo yayında açılınca arkadaşlarla geniş test başlar.
 - `.edu.tr` kısıtı
 - Etkinlik görseli yükleme
 - "Hesabımı sil" düğmesi
+- Kulüp silme
 - "Bildir" düğmesi ve otomatik kelime filtresi

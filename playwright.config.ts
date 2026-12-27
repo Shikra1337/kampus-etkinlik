@@ -17,6 +17,9 @@ export default defineConfig({
   globalSetup: "./tests/hazirlik.ts",
   forbidOnly: !!process.env.CI,
   reporter: "list",
+  // Veritabanı Frankfurt'ta. Yavaş internette bir işlem birkaç saniye sürebilir, hızlı ağda beklenmez.
+  timeout: 120_000,
+  expect: { timeout: 20_000 },
   use: { baseURL: TEST_SITESI, ...devices["Pixel 7"] },
   webServer: {
     // GitHub Actions siteyi önceki adımda derler.
@@ -27,6 +30,7 @@ export default defineConfig({
     timeout: 120_000,
     stdout: process.env.CI ? "pipe" : "ignore",
     // Next, burada verilen değerleri .env.local'dekilerle değiştirmez.
-    env: siteOrtami(testAyari(process.env.TEST_GIRIS_ANAHTARI), adres),
+    // Saat dilimi bilerek yabancıdır: saatler sunucunun kendi saatinden etkilenmemelidir.
+    env: { ...siteOrtami(testAyari(process.env.TEST_GIRIS_ANAHTARI), adres), TZ: "Pacific/Auckland" },
   },
 });
