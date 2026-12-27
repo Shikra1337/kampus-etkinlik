@@ -98,10 +98,11 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 ### Linkli etkinlik
 
 - Gerçek etkinlikte **herkese açık** ya da **yalnızca linkle** seçilir. Demo kullanıcısının etkinliği hep yalnızca linkledir.
-- Linkli etkinlik listede çıkmaz ve yalnızca tahmin edilemeyen kodlu adresinden açılır. Normal etkinlik adresi "bulunamadı" verir.
+- Linkli etkinlik listede çıkmaz ve yalnızca tahmin edilemeyen kodlu adresinden (`/link/[kod]`) açılır. Normal etkinlik adresi yetkisiz kişiye "bulunamadı" verir, kulübün yetkilisine yönetim sayfasını açar.
 - Arama motorlarına kapalıdır (`noindex`). Sayfadan başka siteye geçilirse adres iletilmez (`Referrer-Policy: no-referrer`).
 - Gerçek linkli etkinliğin sayfasını linki bilen herkes görür, kaydolmak için giriş yapar.
-- Sayfada "Linki kopyala" düğmesi vardır. Kulüp linki yenileyebilir: eski link hemen çalışmaz, mevcut biletler geçerli kalır.
+- Yetkilinin sayfasında "Linki kopyala" düğmesi vardır. Kulüp linki yenileyebilir: eski link hemen çalışmaz, mevcut biletler geçerli kalır.
+- Etkinlik herkese açık yapılırsa linki normal sayfaya yönlendirir. Yeniden linkli yapılırsa aynı link çalışmaya devam eder, normal adres hemen kapanır.
 
 ### Kayıt ve bilet
 
@@ -135,7 +136,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 
 ### Aynı anda gelen istekler
 
-Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, iptal ve kaldırma aynı yolu izler:
+Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, link yenileme, iptal ve kaldırma aynı yolu izler:
 
 1. Transaction başlar.
 2. Önce **etkinlik satırı** kilitlenir (`SELECT … FOR UPDATE`), sonra gerekiyorsa bilet satırı. Sıra hep aynıdır, böylece işlemler birbirini sonsuza kadar beklemez.
@@ -145,6 +146,7 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, ipt
 | Aynı anda gelen | Sonuç |
 |---|---|
 | İptal ve düzenleme | Önce işlenen geçerlidir. İptal önceyse düzenleme kaydedilmez, düzenleme önceyse iptal eden uyarı görür ve güncel hale bakıp yeniden dener |
+| Link yenileme ve başka bir değişiklik | Önce işlenen geçerlidir. Diğeri uyarı görür ve güncel hale bakıp yeniden dener |
 | Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
@@ -230,7 +232,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 
 **Veritabanının da koruduğu kurallar:**
 - `ticket`: iptal edilmemiş biletlerde `(event_id, user_id)` tekildir.
-- `event`: bitiş başlangıçtan sonradır, kontenjan en az 1'dir.
+- `event`: bitiş başlangıçtan sonradır, kontenjan en az 1'dir, linkli etkinliğin kodu vardır.
 - `ticket.user_id` ve `holder_name` boş olabilir, çünkü 6 ay sonra silinir.
 
 ---
@@ -246,7 +248,8 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Yayın bağlantısı komut geçmişinde kalır | Komut bağlantıyı ve e-postayı kendisi sorar, yazılan bağlantı ekranda görünmez | 2.1: komut satırından verilen değer kabul edilmez |
 | Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür, var olan ve olmayan adresin yanıtı aynıdır |
 | Etkinlik sayfası herkese açılınca taslak sekme başlığından ya da link önizlemesinden sızar | Sayfa ve başlık aynı kontrolden geçer, tek soru sorulur: "bu kişi bunu görebilir mi?" | 2.3: önizleme botlarına da taslak ve olmayan adres aynı yanıtı verir |
-| Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
+| Linkli etkinlik normal adresinden açılır | Yetkisiz kişiye yalnızca kodlu adres açılır | 2.3b: normal adres, olmayan adresle aynı yanıtı verir |
+| Linkin kodu tahmin edilir ya da sızar | Kod sunucuda güvenli rastgele üretilir (160 bit), yalnızca yetkilinin sayfasına yazılır, yenilenebilir | 2.3b: kod yetkisiz yanıtlarda yoktur; yenilenen eski link "bulunamadı" verir |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
 | Şekil ya da renk alanına SVG veya kod yazılır | Yalnızca listedeki anahtarlar kabul edilir | 2.1 ve 2.2: listede olmayan şekil ya da renk reddedilir |
@@ -441,28 +444,57 @@ shadcn/ui burada kurulur, yalnızca gereken parçaları eklenir ve [Tasarım](#t
 - Yayınlama, düzenleme ve iptal 2.2'deki gibi satır kilidi ve sürüm kontrolüyle çalışır. Etkinlik başka yerde değiştiyse işlem yapılmaz, nedeni yazar.
 - "Başladı mı, bitti mi" kontrolü kilitten sonra sunucunun saatiyle yapılır.
 
-- [ ] Test: taslak listede görünmez; geçmiş tarihli etkinlik yayınlanamaz ve geçmişe alınamaz.
-- [ ] Test: yayınlanan etkinlik silinemez; iptal geri alınamaz; biten etkinlik iptal edilemez.
-- [ ] Test: başlayan etkinlik düzenlenemez; saatler Türkiye saatiyle görünür.
-- [ ] Test: en yakın etkinlik en üstte ve büyüktür; "Bu hafta" ve "Daha sonra" ayrıdır; bitenler ve iptal edilenler listede yoktur.
-- [ ] Test: etkinlik yokken yazı ve süs afişleri görünür, sahte etkinlik görünmez.
-- [ ] Test: yayınlama, düzenleme ve iptal listede hemen görünür.
-- [ ] Test: yayınlanan etkinliği ziyaretçi açar; iptal edilen adresinden açılınca "İptal edildi" yazar.
-- [ ] Test: yetkisiz kişi taslakla olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez.
-- [ ] Test: yetkisiz ve yetkisi kaldırılmış kişi yayınlayamaz, düzenleyemez ve iptal edemez.
-- [ ] Test: yayınlama ve iptal onay sorar, vazgeçilirse bir şey değişmez.
-- [ ] Test: kulüp sayfasında üç grup ayrı durur.
-- [ ] Test: aynı anda gelen iptal ve düzenlemeden yalnızca biri yapılır; eski sayfadan yayınlanmaz ve iptal edilmez.
-- [ ] Test: işlem kilidi beklerken etkinlik başlar ya da biterse reddedilir.
-- [ ] Kanıt: ana sayfa, etkinlik ve kulüp sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: gizli sekmede etkinliği görür, sonra iptal edersin.
+- [x] Test: taslak listede görünmez; geçmiş tarihli etkinlik yayınlanamaz ve geçmişe alınamaz.
+- [x] Test: yayınlanan etkinlik silinemez; iptal geri alınamaz; biten etkinlik iptal edilemez.
+- [x] Test: başlayan etkinlik düzenlenemez; saatler Türkiye saatiyle görünür.
+- [x] Test: en yakın etkinlik en üstte ve büyüktür; "Bu hafta" ve "Daha sonra" ayrıdır; bitenler ve iptal edilenler listede yoktur.
+- [x] Test: etkinlik yokken yazı ve süs afişleri görünür, sahte etkinlik görünmez.
+- [x] Test: yayınlama, düzenleme ve iptal listede hemen görünür.
+- [x] Test: yayınlanan etkinliği ziyaretçi açar; iptal edilen adresinden açılınca "İptal edildi" yazar.
+- [x] Test: yetkisiz kişi taslakla olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez.
+- [x] Test: yetkisiz ve yetkisi kaldırılmış kişi yayınlayamaz, düzenleyemez ve iptal edemez.
+- [x] Test: yayınlama ve iptal onay sorar, vazgeçilirse bir şey değişmez.
+- [x] Test: kulüp sayfasında üç grup ayrı durur.
+- [x] Test: aynı anda gelen iptal ve düzenlemeden yalnızca biri yapılır; eski sayfadan yayınlanmaz ve iptal edilmez.
+- [x] Test: işlem kilidi beklerken etkinlik başlar ya da biterse reddedilir.
+- [x] Kanıt: ana sayfa, etkinlik ve kulüp sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: gizli sekmede etkinliği görür, sonra iptal edersin.
 
 #### 2.3b Linkli etkinlik
 Demo aynı yapıyı kullanacak.
 
+**Form**
+- "Herkese açık" ya da "Yalnızca linkle" seçilir, altlarında birer cümle açıklama yazar. Varsayılan herkese açıktır, mevcut etkinlikler de öyle kalır.
+
+**Link** (`/link/[kod]`)
+- Kod sunucuda güvenli rastgele üretilir ve 160 bittir. Etkinliğin kimliğinden ya da adından tahmin edilemez.
+- Yetkisiz kişi linkli etkinliğin normal adresinde, olmayan adresle aynı yanıtı alır. Sekme başlığı ve link önizlemesi de buna dahildir. Kod, yetkisiz kişiye giden hiçbir yanıtta yoktur.
+- Taslağın linki, yayınlanana kadar yetkisiz kişiye açılmaz.
+- Etkinlik sonradan herkese açık yapılırsa link normal sayfaya yönlendirir. Yönlendirme geçicidir, tarayıcı onu saklamaz. Yeniden linkli yapılırsa normal adres hemen kapanır, etkinlik listeden çıkar ve aynı link yine çalışır.
+- İptal edilen linkli etkinlik, linkinden "İptal edildi" diye açılır.
+
+**Yetkili**
+- Etkinliği normal adresinden yönetir, link orada durur. Linkin kendisini açarsa sayfayı herkesin gördüğü gibi görür ve yönetim sayfasına bir link bulur.
+- "Linki kopyala"ya basınca "Kopyalandı" yazar. Kopyalama çalışmazsa link seçili olarak durur ve elle kopyalanabilir.
+- "Linki yenile" onay sorar ve eski linkin hemen çalışmayacağını yazar. Satır kilidi ve sürüm kontrolüyle çalışır.
+- Link, etkinlik bitene ya da iptal edilene kadar yenilenebilir. İptalden sonra yenilenmez, linki bilenler iptali görebilsin.
+- Kulüp sayfasında linkli etkinliğin afişinde "Yalnızca linkle" yazar.
+
+- [ ] Test: formda iki seçenek açıklamalarıyla görünür; varsayılan herkese açıktır; listede olmayan değer reddedilir.
 - [ ] Test: linkli etkinlik listede yoktur, normal adresinden açılmaz.
+- [ ] Test: yetkisiz kişi linkli etkinliğin normal adresiyle olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez; kod hiçbir yetkisiz yanıtta geçmez.
+- [ ] Test: kod en az 128 bittir, her etkinlikte farklıdır ve etkinliğin kimliğini ya da adını içermez.
+- [ ] Test: taslağın linki yetkisiz kişiye olmayan linkle aynı yanıtı verir, yayınlanınca açılır.
+- [ ] Test: herkese açık yapılınca link normal sayfaya yönlendirir; yeniden linkli yapılınca normal adres ve liste hemen kapanır.
+- [ ] Test: iptal edilen linkli etkinlik linkinden "İptal edildi" diye açılır.
+- [ ] Test: "Kopyalandı" yazar ve panodaki link açılır; kopyalama çalışmazsa link seçilidir.
+- [ ] Test: link yenileme onay sorar, vazgeçilirse link değişmez.
 - [ ] Test: link yenilenince eskisi "bulunamadı" verir.
+- [ ] Test: linki yalnızca kulübün yetkilisi yeniler; başkası istekle de yenileyemez.
+- [ ] Test: aynı anda gelen iki yenilemeden ve yenileme ile iptalden yalnızca biri yapılır; eski sayfadan yenilenmez.
 - [ ] Test: sayfa `noindex` taşır ve `Referrer-Policy` doğrudur.
+- [ ] Test: kulüp sayfasında linkli etkinliğin afişinde "Yalnızca linkle" yazar.
+- [ ] Kanıt: form, yetkilinin sayfası, linkli sayfa ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: linki gizli sekmede açar, yeniler ve eskisini denersin.
 
 "Mevcut biletler geçerli kalır" testi, bilet geldiğinde 3.2'de yazılır.

@@ -18,5 +18,6 @@ export const BASARI_KUTUSU = "w-full rounded-2xl bg-green-50 px-4 py-3 text-gree
 
 /** İptal edilen etkinliğin uyarısı. Etiket afişin üstündedir, beyaz çerçevesi onu her afiş renginden ayırır. */
 export const IPTAL_KUTUSU = "w-full rounded-2xl bg-red-700 px-4 py-3 font-medium text-white";
-export const IPTAL_ETIKETI =
-  "mt-1 inline-flex rounded-full border-2 border-white bg-red-700 px-3 py-0.5 font-bold text-white";
+const etiket = "mt-1 inline-flex rounded-full border-2 border-white px-3 py-0.5 font-bold text-white";
+export const IPTAL_ETIKETI = `${etiket} bg-red-700`;
+export const LINKLI_ETIKETI = `${etiket} bg-yazi`;

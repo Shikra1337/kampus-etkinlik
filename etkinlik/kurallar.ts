@@ -7,6 +7,9 @@ export const YER_SINIRI = 100;
 export const ACIKLAMA_SINIRI = 2000;
 export const EN_COK_KONTENJAN = 1000;
 
+/** `linkle`: listede yoktur, yalnızca kodlu adresinden açılır (SPEC.md, "Linkli etkinlik"). */
+export type Gorunurluk = "acik" | "linkle";
+
 /** Formdaki hali: hepsi yazıdır, saatler Türkiye saatidir. */
 export type EtkinlikFormu = {
   baslik: string;
@@ -17,9 +20,13 @@ export type EtkinlikFormu = {
   kontenjan: string;
   sekil: SekilAnahtari;
   renk: RenkAnahtari;
+  gorunurluk: Gorunurluk;
 };
 
-/** Şekil ya da renk seçilmediyse o alan yoktur: yeni etkinlik kulübün afişini alır, var olanda değişmez. */
+/**
+ * Şekil, renk ya da görünürlük seçilmediyse o alan yoktur. Var olan etkinlikte değişmez.
+ * Yeni etkinlik kulübün afişini alır ve herkese açık olur.
+ */
 export type EtkinlikBilgisi = {
   baslik: string;
   aciklama: string;
@@ -29,6 +36,7 @@ export type EtkinlikBilgisi = {
   kontenjan: number;
   sekil?: SekilAnahtari;
   renk?: RenkAnahtari;
+  gorunurluk?: Gorunurluk;
 };
 
 /** Etkinliğin şu anki hali. "Başladı" ve "bitti" saklanmaz, saatten hesaplanır. */
@@ -46,6 +54,9 @@ export function asamaBul(
 export const duzenlenebilir = (asama: Asama) => asama === "taslak" || asama === "yayinda";
 /** Bitişe kadar iptal edilebilir, başlamış olması engel değildir. */
 export const iptalEdilebilir = (asama: Asama) => asama === "yayinda" || asama === "basladi";
+
+/** İptal edilen etkinliğin linki yenilenmez: linki bilenler iptali görebilsin. */
+export const linkYenilenebilir = (asama: Asama) => duzenlenebilir(asama) || iptalEdilebilir(asama);
 
 export type EtkinlikHatalari = Partial<Record<keyof EtkinlikFormu, string>>;
 
@@ -103,6 +114,11 @@ export function etkinlikKontrol(
   if (sekil !== undefined && !sekilMi(sekil)) return { hatalar: { ...hatalar, sekil: "Bu şekil listede yok." } };
   if (renk !== undefined && !renkMi(renk)) return { hatalar: { ...hatalar, renk: "Bu renk listede yok." } };
 
+  const gorunurluk = form.get("gorunurluk") || undefined;
+  if (gorunurluk !== undefined && gorunurluk !== "acik" && gorunurluk !== "linkle") {
+    return { hatalar: { ...hatalar, gorunurluk: "Kimlerin göreceğini seç." } };
+  }
+
   if (!baslangic || !bitis || Object.keys(hatalar).length > 0) return { hatalar };
-  return { bilgi: { baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk } };
+  return { bilgi: { baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk, gorunurluk } };
 }

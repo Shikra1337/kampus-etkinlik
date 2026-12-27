@@ -78,6 +78,16 @@ export async function etkinlikIptal(id: string, surum: number): Promise<string |
   if (sonuc === "degisti") return DEGISTI;
 }
 
+export async function linkYenile(id: string, surum: number): Promise<string | undefined> {
+  const { kisiId } = await etkinlikYetkilisiGerekli(id);
+  const sonuc = await islemler.linkYenile(id, kisiId, surum);
+  if (sonuc === "yok") notFound();
+  refresh();
+  if (sonuc === "bitti") return "Etkinlik bitti, linki artık yenilenemez.";
+  if (sonuc === "iptal") return "Bu etkinlik iptal edildi, linki artık yenilenemez.";
+  if (sonuc === "degisti") return DEGISTI;
+}
+
 export async function taslakSil(id: string): Promise<string | undefined> {
   const { kisiId } = await etkinlikYetkilisiGerekli(id);
   const sonuc = await islemler.taslakSil(id, kisiId);

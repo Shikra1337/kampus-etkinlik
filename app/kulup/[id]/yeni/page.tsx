@@ -31,6 +31,7 @@ export default async function EtkinlikEkleSayfasi({ params }: PageProps<"/kulup/
           kontenjan: "",
           sekil: kulup.sekil,
           renk: kulup.renk,
+          gorunurluk: "acik",
         }}
         dugme="Taslağı kaydet"
       />

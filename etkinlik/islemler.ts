@@ -1,13 +1,14 @@
 // Etkinliklerin veritabanı işlemleri. Her biri kişinin yetkisini kendi içinde kontrol eder.
 // Etkinliğin kulübü çağırandan alınmaz, veritabanındaki etkinlikten okunur.
-import { and, asc, eq, gt, isNotNull, ne, or, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, gt, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/index.ts";
 import { club, clubMember, event } from "../db/schema.ts";
 import { KULUP, kulupYetkilisiMi, yetkiliKulubu } from "../kulup/islemler.ts";
-import { asamaBul, iptalEdilebilir, type Asama, type EtkinlikBilgisi } from "./kurallar.ts";
+import { asamaBul, iptalEdilebilir, linkYenilenebilir, type Asama, type EtkinlikBilgisi } from "./kurallar.ts";
 import { haftaninSonu } from "./zaman.ts";
 
-const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk }: EtkinlikBilgisi) => ({
+const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk, gorunurluk }: EtkinlikBilgisi) => ({
   title: baslik,
   description: aciklama,
   place: yer,
@@ -16,7 +17,11 @@ const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, re
   capacity: kontenjan,
   posterShape: sekil,
   posterColor: renk,
+  visibility: gorunurluk,
 });
+
+/** 160 bit. Harf ve rakamdan oluşur, mesajlaşma uygulamaları linkin sonunu kesmez. */
+const yeniLinkKodu = () => randomBytes(20).toString("hex");
 
 const ETKINLIK = {
   id: event.id,
@@ -30,35 +35,57 @@ const ETKINLIK = {
   renk: event.posterColor,
   durum: event.status,
   surum: event.version,
+  gorunurluk: event.visibility,
 };
 
 type Kayit = { durum: "taslak" | "yayinda" | "iptal"; baslangic: Date; bitis: Date };
 const asamali = <T extends Kayit>(etkinlik: T, simdi = new Date()) => ({ ...etkinlik, asama: asamaBul(etkinlik, simdi) });
 
+const YETKILI = isNotNull(clubMember.userId);
+
+async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
+  const [etkinlik] = await getDb()
+    .select({
+      ...ETKINLIK,
+      kulup: KULUP,
+      yetkili: sql<boolean>`${YETKILI}`,
+      // Kod yetkili olmayan kişinin sayfasına hiç ulaşmaz.
+      linkKodu: sql<string | null>`case when ${YETKILI} and ${event.visibility} = 'linkle' then ${event.linkCode} end`,
+    })
+    .from(event)
+    .innerJoin(club, eq(club.id, event.clubId))
+    .leftJoin(clubMember, and(eq(clubMember.clubId, event.clubId), eq(clubMember.userId, kisiId ?? "")))
+    .where(kosul);
+  return etkinlik ? asamali(etkinlik) : null;
+}
+
 /**
- * Kişinin görebileceği etkinlik. Taslağı yalnızca kulübün yetkilisi görür, kalanını ziyaretçi dahil herkes.
- * Etkinlik yoksa da başkasının taslağıysa da null döner, ikisi ayırt edilemez.
+ * Kişinin normal adresinden görebileceği etkinlik. Taslağı ve linkli etkinliği yalnızca kulübün yetkilisi görür,
+ * kalanını ziyaretçi dahil herkes. Etkinlik yoksa da kişi göremiyorsa da null döner, ikisi ayırt edilemez.
  */
 export async function etkinligiGetir(etkinlikId: string, kisiId: string | null) {
   // Adres herkese açık. Kimlik olamayacak bir yazı veritabanına hiç sorulmaz.
   if (!/^[\da-f-]{36}$/.test(etkinlikId)) return null;
-  const yetkili = isNotNull(clubMember.userId);
-  const [etkinlik] = await getDb()
-    .select({ ...ETKINLIK, kulup: KULUP, yetkili: sql<boolean>`${yetkili}` })
-    .from(event)
-    .innerJoin(club, eq(club.id, event.clubId))
-    .leftJoin(clubMember, and(eq(clubMember.clubId, event.clubId), eq(clubMember.userId, kisiId ?? "")))
-    .where(and(eq(event.id, etkinlikId), or(ne(event.status, "taslak"), yetkili)));
-  return etkinlik ? asamali(etkinlik) : null;
+  const herkese = and(ne(event.status, "taslak"), eq(event.visibility, "acik"));
+  return gorulebilen(and(eq(event.id, etkinlikId), or(herkese, YETKILI)), kisiId);
 }
 
-/** Ana sayfadaki liste: yayında olan ve bitmemiş etkinlikler, en yakın tarihli önce. */
+/**
+ * Kodu bilen kişinin görebileceği etkinlik. Taslağın linki yayınlanana kadar yalnızca yetkiliye açılır.
+ * Etkinlik sonradan herkese açık yapılmış olabilir, çağıran `gorunurluk`a bakar.
+ */
+export async function linktekiEtkinlik(kod: string, kisiId: string | null) {
+  if (!/^[\da-f]{40}$/.test(kod)) return null;
+  return gorulebilen(and(eq(event.linkCode, kod), or(ne(event.status, "taslak"), YETKILI)), kisiId);
+}
+
+/** Ana sayfadaki liste: yayında olan, bitmemiş ve herkese açık etkinlikler, en yakın tarihli önce. */
 export async function yayindakileriGetir(simdi = new Date()) {
   const etkinlikler = await getDb()
     .select({ ...ETKINLIK, kulup: KULUP })
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
-    .where(and(eq(event.status, "yayinda"), gt(event.endsAt, simdi)))
+    .where(and(eq(event.status, "yayinda"), eq(event.visibility, "acik"), gt(event.endsAt, simdi)))
     .orderBy(asc(event.startsAt), asc(event.id));
   const sinir = haftaninSonu(simdi);
   return {
@@ -92,7 +119,14 @@ export async function taslakEkle(kulupId: string, kisiId: string, bilgi: Etkinli
   const { sekil = kulup.sekil, renk = kulup.renk } = bilgi;
   const [yeni] = await getDb()
     .insert(event)
-    .values({ ...alanlar(bilgi), posterShape: sekil, posterColor: renk, clubId: kulup.id, createdBy: kisiId })
+    .values({
+      ...alanlar(bilgi),
+      posterShape: sekil,
+      posterColor: renk,
+      linkCode: bilgi.gorunurluk === "linkle" ? yeniLinkKodu() : null,
+      clubId: kulup.id,
+      createdBy: kisiId,
+    })
     .returning({ id: event.id });
   return yeni.id;
 }
@@ -132,7 +166,9 @@ export async function etkinlikDuzelt(etkinlikId: string, kisiId: string, surum: 
     if (asama === "basladi" || asama === "bitti" || asama === "iptal") return asama;
     if (etkinlik.version !== surum) return "degisti";
     if (bilgi.baslangic <= simdi) return "gecmis";
-    await yaz(tx, etkinlik.id, alanlar(bilgi));
+    // Daha önce linkli olduysa eski kodu geçerli kalır, dağıtılmış linkler yeniden çalışır.
+    const linkCode = etkinlik.linkCode ?? (bilgi.gorunurluk === "linkle" ? yeniLinkKodu() : null);
+    await yaz(tx, etkinlik.id, { ...alanlar(bilgi), linkCode });
     return "tamam";
   });
 }
@@ -153,6 +189,16 @@ export async function etkinlikIptal(etkinlikId: string, kisiId: string, surum: n
     if (asama === "bitti" || asama === "iptal") return asama;
     if (asama === "taslak" || etkinlik.version !== surum) return "degisti";
     await yaz(tx, etkinlik.id, { status: "iptal" });
+    return "tamam";
+  });
+}
+
+/** Eski link hemen geçersiz olur. Bitende "bitti", iptal edilmişte "iptal" döner. */
+export async function linkYenile(etkinlikId: string, kisiId: string, surum: number) {
+  return etkinligiKilitle(etkinlikId, kisiId, async (tx, etkinlik, asama) => {
+    if (!linkYenilenebilir(asama)) return asama === "iptal" ? "iptal" : "bitti";
+    if (etkinlik.visibility !== "linkle" || etkinlik.version !== surum) return "degisti";
+    await yaz(tx, etkinlik.id, { linkCode: yeniLinkKodu() });
     return "tamam";
   });
 }

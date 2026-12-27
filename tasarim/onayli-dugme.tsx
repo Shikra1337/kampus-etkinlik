@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { HATA_KUTUSU } from "./bicimler.ts";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import { Button } from "./ui/button.tsx";
 type Eylem = () => Promise<string | void>;
 
 /**
- * Onay soran düğme. İş bitince düğme sayfadan kalkar, pencere de onunla kapanır.
+ * Onay soran düğme. İş bitince pencere kapanır.
  * İş yapılamadıysa `eylem` nedenini döner, neden pencerede yazar.
  */
 export function OnayliDugme({
@@ -39,8 +39,9 @@ export function OnayliDugme({
   /** Sayfanın ana düğmesi siyahtır. */
   ana?: boolean;
 }) {
+  const [acik, setAcik] = useState(false);
   return (
-    <AlertDialog>
+    <AlertDialog open={acik} onOpenChange={setAcik}>
       <AlertDialogTrigger asChild>
         <Button variant={ana ? "default" : "outline"} aria-label={`${dugme}: ${neyi}`} className={className}>
           {dugme}
@@ -49,17 +50,20 @@ export function OnayliDugme({
       <AlertDialogContent>
         <AlertDialogTitle>{soru}</AlertDialogTitle>
         <AlertDialogDescription className="wrap-anywhere">{children}</AlertDialogDescription>
-        <Onay eylem={eylem} dugme={dugme} />
+        <Onay eylem={eylem} dugme={dugme} kapat={() => setAcik(false)} />
       </AlertDialogContent>
     </AlertDialog>
   );
 }
 
 /** Ayrı parçadır: pencere kapanınca silinir, yeniden açılınca eski hata görünmez. */
-function Onay({ eylem, dugme }: { eylem: Eylem; dugme: string }) {
+function Onay({ eylem, dugme, kapat }: { eylem: Eylem; dugme: string; kapat: () => void }) {
   const [hata, gonder, bekliyor] = useActionState(async (): Promise<string | undefined> => {
     try {
-      return (await eylem()) || undefined;
+      const neden = await eylem();
+      if (neden) return neden;
+      // Geçişin içinde: pencere, sayfanın yeni haliyle birlikte kapanır. Önce kapansa eski düğme görünürdü.
+      startTransition(kapat);
     } catch (hata) {
       // "Bulunamadı" ve yönlendirme Next'in işidir. Kalanı bağlantı ya da sunucu hatasıdır.
       unstable_rethrow(hata);

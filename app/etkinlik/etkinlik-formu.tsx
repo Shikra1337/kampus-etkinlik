@@ -8,6 +8,7 @@ import {
   EN_COK_KONTENJAN,
   YER_SINIRI,
   type EtkinlikFormu as Degerler,
+  type Gorunurluk,
 } from "../../etkinlik/kurallar.ts";
 import { ayinGunu, kisaTarih } from "../../etkinlik/zaman.ts";
 import { AfisSecimi } from "../../tasarim/afis-secimi.tsx";
@@ -15,10 +16,16 @@ import { Afis } from "../../tasarim/afis.tsx";
 import { HATA_KUTUSU } from "../../tasarim/bicimler.ts";
 import { Button } from "../../tasarim/ui/button.tsx";
 import { Input } from "../../tasarim/ui/input.tsx";
+import { RadioGroup, RadioGroupItem } from "../../tasarim/ui/radio-group.tsx";
 import { Textarea } from "../../tasarim/ui/textarea.tsx";
 import type { EtkinlikDurumu } from "./eylemler.ts";
 
-type YaziAlani = Exclude<keyof Degerler, "sekil" | "renk">;
+type YaziAlani = Exclude<keyof Degerler, "sekil" | "renk" | "gorunurluk">;
+
+const GORUNURLUKLER: { deger: Gorunurluk; ad: string; aciklama: string }[] = [
+  { deger: "acik", ad: "Herkese açık", aciklama: "Ana sayfadaki listede görünür, herkes açabilir." },
+  { deger: "linkle", ad: "Yalnızca linkle", aciklama: "Listede görünmez, yalnızca linkini bilen açabilir." },
+];
 
 /** Etkinlik bilgileri ve afişi. Afiş, yazdıkça ve seçtikçe değişir. Kurallar sunucudadır (etkinlik/kurallar.ts). */
 export function EtkinlikFormu({
@@ -52,7 +59,8 @@ export function EtkinlikFormu({
   }, [durum]);
 
   const { hatalar = {} } = durum;
-  const afisHatasi = hatalar.sekil ?? hatalar.renk;
+  // Kutusu olmayan alanların hatası düğmenin üstünde yazar.
+  const secimHatasi = hatalar.sekil ?? hatalar.renk ?? hatalar.gorunurluk;
   const kutu = (ad: YaziAlani) => ({
     id: `${kimlik}-${ad}`,
     name: ad,
@@ -112,6 +120,36 @@ export function EtkinlikFormu({
           <Textarea {...kutu("aciklama")} />
         </Alan>
 
+        <div className="flex flex-col gap-3">
+          <p id={`${kimlik}-gorunurluk`} className="font-medium">
+            Kimler görebilir?
+          </p>
+          <input type="hidden" name="gorunurluk" value={deger.gorunurluk} />
+          <RadioGroup
+            aria-labelledby={`${kimlik}-gorunurluk`}
+            value={deger.gorunurluk}
+            onValueChange={(yeni) => degistir({ gorunurluk: yeni as Gorunurluk })}
+            className="grid gap-3.5 lg:grid-cols-2"
+          >
+            {GORUNURLUKLER.map(({ deger: secenek, ad, aciklama }) => (
+              <RadioGroupItem
+                key={secenek}
+                value={secenek}
+                aria-labelledby={`${kimlik}-${secenek}`}
+                aria-describedby={`${kimlik}-${secenek}-bilgi`}
+                className="flex flex-col gap-1 border-2 border-yazi px-4 py-3 text-left"
+              >
+                <span id={`${kimlik}-${secenek}`} className="font-medium">
+                  {ad}
+                </span>
+                <span id={`${kimlik}-${secenek}-bilgi`} className="text-sm text-muted-foreground">
+                  {aciklama}
+                </span>
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
+        </div>
+
         <AfisSecimi
           renk={deger.renk}
           sekil={deger.sekil}
@@ -121,9 +159,9 @@ export function EtkinlikFormu({
 
         <div className="flex flex-col gap-3">
           <div aria-live="polite" className="flex flex-col gap-3">
-            {afisHatasi && <p className={HATA_KUTUSU}>{afisHatasi}</p>}
+            {secimHatasi && <p className={HATA_KUTUSU}>{secimHatasi}</p>}
             {durum.hata && <p className={HATA_KUTUSU}>{durum.hata}</p>}
-            {durum.hatalar && !afisHatasi && (
+            {durum.hatalar && !secimHatasi && (
               <p className={HATA_KUTUSU}>Kaydedilmedi. Yukarıda kırmızı yazan yerleri düzelt.</p>
             )}
           </div>

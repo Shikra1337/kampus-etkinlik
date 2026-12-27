@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { club, clubMember, event } from "../../db/schema.ts";
@@ -141,6 +142,13 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   }
   await t.db.update(event).set({ status: "yayinda" }).where(eq(event.id, taslak.id));
   for (const yol of ["/", `/kulup/${id}`, `/etkinlik/${taslak.id}`]) {
+    await kontrol(yol);
+    await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
+    expect(await tasanlar(page), yol).toEqual([]);
+  }
+  const linkCode = randomBytes(20).toString("hex");
+  await t.db.update(event).set({ visibility: "linkle", linkCode }).where(eq(event.id, taslak.id));
+  for (const yol of [`/kulup/${id}`, `/etkinlik/${taslak.id}`, `/link/${linkCode}`]) {
     await kontrol(yol);
     await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
