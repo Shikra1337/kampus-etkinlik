@@ -4,6 +4,7 @@ import { duzenlenebilir, iptalEdilebilir, type Asama } from "../../../etkinlik/k
 import { ayinGunu, kisaTarih, turkiyeSaati, uzunTarih } from "../../../etkinlik/zaman.ts";
 import { gorunenEtkinlik } from "../../../kulup/yetki.ts";
 import { Afis } from "../../../tasarim/afis.tsx";
+import { IPTAL_KUTUSU } from "../../../tasarim/bicimler.ts";
 import { OnayliDugme } from "../../../tasarim/onayli-dugme.tsx";
 import { SayfaBasligi } from "../../../tasarim/sayfa-basligi.tsx";
 import { Button } from "../../../tasarim/ui/button.tsx";
@@ -48,7 +49,9 @@ export default async function EtkinlikSayfasi({ params }: PageProps<"/etkinlik/[
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-6 py-8 md:px-8">
       <div className="px-5 md:px-0">
-        <SayfaBasligi geri={!yetkili || { yol: `/kulup/${kulup.id}`, ad: kulup.ad }}>{BASLIK[asama]}</SayfaBasligi>
+        <SayfaBasligi geri={!yetkili || { yol: `/kulup/${kulup.id}`, ad: kulup.ad }}>
+          {asama === "iptal" ? <span className="text-red-700">{BASLIK.iptal}</span> : BASLIK[asama]}
+        </SayfaBasligi>
       </div>
       <Afis
         buyuk
@@ -60,7 +63,7 @@ export default async function EtkinlikSayfasi({ params }: PageProps<"/etkinlik/[
         alt={kulup.ad}
       />
       <div className="flex max-w-2xl flex-col items-start gap-6 px-5 md:px-0">
-        {not && <p>{not}</p>}
+        {not && <p className={asama === "iptal" ? IPTAL_KUTUSU : undefined}>{not}</p>}
         <dl className="flex flex-col gap-4">
           {[
             ["Başlangıç", uzunTarih(baslangic)],

@@ -431,7 +431,7 @@ shadcn/ui burada kurulur, yalnızca gereken parçaları eklenir ve [Tasarım](#t
 - Liste önbelleğe alınmaz: yayınlama, düzenleme ve iptal hemen görünür.
 
 **Etkinlik sayfası** (`/etkinlik/[id]`)
-- Yayınlanınca herkes açar. İptal edilen etkinlik adresinden açılır ve "İptal edildi" yazar.
+- Yayınlanınca herkes açar. İptal edilen etkinlik adresinden açılır ve "İptal edildi" yazar. Yazı kırmızı ve belirgindir, kulüp sayfasındaki afişte de kırmızı etiket olur.
 - Taslak gizli kalır: yetkisiz kişi taslakla olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez.
 - Kaydol düğmesi 3.1'de gelir, o zamana kadar yerine düğme konmaz. Kalan yer yerine kontenjan yazar.
 
