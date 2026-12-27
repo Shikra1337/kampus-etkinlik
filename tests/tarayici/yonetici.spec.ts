@@ -1,9 +1,10 @@
-import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { club, clubMember, user } from "../../db/schema.ts";
 import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { RENKLER, type RenkAnahtari } from "../../tasarim/afis-sekilleri.tsx";
 import type { testGirisi } from "../test-girisi.ts";
+import { istegiYakala, yenidenGonder } from "./istek.ts";
 import { test } from "./oturum.ts";
 
 type T = Awaited<ReturnType<typeof testGirisi>>;
@@ -46,25 +47,6 @@ test("yönetici olmayan kişi yönetici sayfalarını açamaz ve linkini görmez
     }
   }
 });
-
-/** Yöneticinin tarayıcısından çıkan işlem isteğini yakalar ve sunucuya ulaşmadan durdurur. */
-async function istegiYakala(page: Page, yap: () => Promise<void>): Promise<Request> {
-  const islemMi = (istek: Request) => istek.method() === "POST" && "next-action" in istek.headers();
-  await page.route("**/*", (yol) => (islemMi(yol.request()) ? yol.abort() : yol.fallback()));
-  const [istek] = await Promise.all([page.waitForRequest(islemMi), yap()]);
-  await page.unrouteAll();
-  return istek;
-}
-
-async function yenidenGonder(request: APIRequestContext, istek: Request, cerezler: { name: string; value: string }[]) {
-  const basliklar = await istek.allHeaders();
-  const headers: Record<string, string> = {
-    origin: new URL(istek.url()).origin,
-    cookie: cerezler.map((c) => `${c.name}=${c.value}`).join("; "),
-  };
-  for (const ad of ["accept", "content-type", "next-action", "next-router-state-tree"]) headers[ad] = basliklar[ad];
-  return request.post(istek.url(), { headers, data: istek.postDataBuffer()!, maxRedirects: 0 });
-}
 
 test("yönetici olmayan kişi işlemleri doğrudan istekle de çağıramaz", async ({ page, context, request, t }) => {
   const yonetici = await t.oturumAc("Yönetici", { yonetici: true });

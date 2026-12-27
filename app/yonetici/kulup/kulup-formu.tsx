@@ -3,20 +3,12 @@
 import { useActionState, useState } from "react";
 import { adDuzelt } from "../../../giris/ad.ts";
 import type { KayitliKulup } from "../../../kulup/kurallar.ts";
-import { Afis, AfisSekli } from "../../../tasarim/afis.tsx";
-import {
-  RENKLER,
-  SEKILLER,
-  type RenkAnahtari,
-  type SekilAnahtari,
-} from "../../../tasarim/afis-sekilleri.tsx";
+import { AfisSecimi } from "../../../tasarim/afis-secimi.tsx";
+import { Afis } from "../../../tasarim/afis.tsx";
 import { BASARI_KUTUSU, HATA_KUTUSU } from "../../../tasarim/bicimler.ts";
 import { Button } from "../../../tasarim/ui/button.tsx";
 import { Input } from "../../../tasarim/ui/input.tsx";
-import { RadioGroup, RadioGroupItem } from "../../../tasarim/ui/radio-group.tsx";
 import type { KulupDurumu } from "../eylemler.ts";
-
-const RENK_ANAHTARLARI = Object.keys(RENKLER) as RenkAnahtari[];
 
 /** Kulübün adı ve afişi. Afiş, yazdıkça ve seçtikçe değişir. Kurallar sunucudadır (kulup/kurallar.ts). */
 export function KulupFormu({
@@ -65,57 +57,7 @@ export function KulupFormu({
           />
         </div>
 
-        <input type="hidden" name="renk" value={renk} />
-        <input type="hidden" name="sekil" value={sekil} />
-
-        <div className="flex flex-col gap-3">
-          <p id="renk-basligi" className="font-medium">
-            Renk
-          </p>
-          <RadioGroup
-            aria-labelledby="renk-basligi"
-            value={renk}
-            onValueChange={(deger) => setRenk(deger as RenkAnahtari)}
-            className="flex flex-wrap gap-3.5"
-          >
-            {RENK_ANAHTARLARI.map((anahtar) => (
-              <RadioGroupItem
-                key={anahtar}
-                value={anahtar}
-                aria-label={RENKLER[anahtar].ad}
-                className="h-11 w-11.5"
-                style={{ backgroundColor: RENKLER[anahtar].zemin }}
-              />
-            ))}
-          </RadioGroup>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <p id="sekil-basligi" className="font-medium">
-            Şekil
-          </p>
-          <RadioGroup
-            aria-labelledby="sekil-basligi"
-            value={sekil}
-            onValueChange={(deger) => setSekil(deger as SekilAnahtari)}
-            className="grid grid-cols-4 gap-x-3.5 gap-y-4 md:grid-cols-6"
-          >
-            {SEKILLER.map(({ anahtar, ad: sekilAdi }) => (
-              <label key={anahtar} className="flex min-w-0 cursor-pointer flex-col items-center gap-2 text-center text-xs font-medium">
-                <RadioGroupItem
-                  value={anahtar}
-                  className="flex aspect-5/4 w-full scroll-mt-52 items-end justify-end"
-                  style={{ backgroundColor: RENKLER[renk].zemin }}
-                >
-                  <span className="flex size-full items-end justify-end overflow-hidden rounded-[inherit]">
-                    <AfisSekli sekil={anahtar} renk={renk} className="w-[90%]" />
-                  </span>
-                </RadioGroupItem>
-                {sekilAdi}
-              </label>
-            ))}
-          </RadioGroup>
-        </div>
+        <AfisSecimi renk={renk} sekil={sekil} renkSec={setRenk} sekilSec={setSekil} />
 
         <div className="flex flex-col gap-3">
           <div id="kulup-sonuc" aria-live="polite">

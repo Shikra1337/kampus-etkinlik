@@ -29,6 +29,13 @@
       "when": 1798396762639,
       "tag": "0003_yonetici_kulup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798402249126,
+      "tag": "0004_etkinlik",
+      "breakpoints": true
     }
   ]
 }

@@ -23,11 +23,24 @@ Bir kişi bir kulübün yetkilisiyken başka kulüpte sıradan öğrenci olabili
 **Yönetici olmayan "bulunamadı" görür ("yetkin yok" değil).**
 Sayfanın varlığını söylemeye gerek yok. Bedeli: oturumu biten yönetici de giriş sayfası yerine "bulunamadı" görür.
 
+**"Bulunamadı" diyen yönetici ve taslak sayfalarının HTTP kodu 404 değil 200'dür.**
+Next, bu projedeki ayarla (`cacheComponents`) sayfanın hazır dış kısmını hemen gönderir, kişiye bağlı kısmını sonra ekler. HTTP kodu ilk parçayla birlikte gider. Yetki ise ancak oturum okununca anlaşılır, o sırada kod çoktan 200 olarak gönderilmiştir.
+Böyle bıraktık, çünkü güvenliği etkilemez: gizli bilgi hiç gönderilmez, kişi "Sayfa bulunamadı" yazısını görür ve sayfa arama motorlarına kapalıdır (`noindex`). 404 için yetkiyi sayfadan önce ayrı bir katmanda da kontrol etmek ya da bu ayarı kapatmak gerekirdi. İlki aynı kuralı iki yere yazdırır, ikincisi bütün sayfaların hemen gelen hazır kısmını kaybettirir. Kaydetme ve silme gibi işlem istekleri zaten 404 döner.
+
+**Var olan ve olmayan taslak adresi, yetkisiz kişiye aynı yanıtı verir.**
+Yanıtlar farklı olsaydı kişi adres deneyerek bir taslağın var olduğunu öğrenebilirdi. Kod "etkinlik var mı" ve "yetkin var mı" diye iki ayrı soru sormaz, tek soru sorar: "bu kişinin yönettiği böyle bir etkinlik var mı?"
+
 **Kulüp adında `ı` ile `i` aynı sayılır.**
 Türkçe küçültmede "IEEE" ile "ieee" iki ayrı ad olurdu. Bedeli: yalnızca bu harfle ayrılan iki kulüp açılamaz.
 
 **Aynı kulüp adını veritabanı da engeller.**
 Yalnızca kodda baksaydık, aynı anda gelen iki istek de "bu ad boş" görebilirdi.
+
+**Etkinlikte sürüm numarası tutulur (düzenleyen kişi satırı kilitlemez).**
+Form açıkken etkinliği kilitleseydik, sayfayı açık unutan biri herkesi bekletirdi. Bunun yerine form hangi sürümden başladığını söyler, sürüm değişmişse kayıt reddedilir. Bedeli: ikinci kişi değişikliğini güncel halin üzerinde yeniden yapar.
+
+**Saat, dilimi yazılmadan gönderilir ve Türkiye saatine sunucuda çevrilir.**
+Tarayıcı çevirseydi, saati başka ülkeye ayarlı bir bilgisayardan girilen etkinlik saatlerce kayardı. Kutudaki "19.00" herkes için Türkiye'de 19.00'dur.
 
 **Yayınlanan etkinlik silinmez, iptal edilir.**
 Silinseydi öğrencinin bileti açıklama olmadan kaybolurdu.

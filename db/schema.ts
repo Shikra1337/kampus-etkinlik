@@ -1,5 +1,6 @@
 // Tablolar gerektikleri adımda buraya eklenir (SPEC.md, "Tablolar").
-import { boolean, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import type { RenkAnahtari, SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
 
 const zaman = (ad: string) => timestamp(ad, { withTimezone: true });
@@ -101,5 +102,36 @@ export const clubMember = pgTable(
   (tablo) => [
     primaryKey({ columns: [tablo.clubId, tablo.userId] }),
     index("club_member_user_id_idx").on(tablo.userId),
+  ],
+);
+
+export const event = pgTable(
+  "event",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    // Etkinliği olan kulüp veritabanından silinemez, etkinlikler yanlışlıkla kaybolmaz.
+    clubId: text("club_id")
+      .notNull()
+      .references(() => club.id),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    place: text("place").notNull(),
+    startsAt: zaman("starts_at").notNull(),
+    endsAt: zaman("ends_at").notNull(),
+    capacity: integer("capacity").notNull(),
+    posterShape: text("poster_shape").$type<SekilAnahtari>().notNull(),
+    posterColor: text("poster_color").$type<RenkAnahtari>().notNull(),
+    // "Bitti" saklanmaz, bitiş saatinden hesaplanır.
+    status: text("status").$type<"taslak" | "yayinda" | "iptal">().notNull().default("taslak"),
+    // Her kayıtta bir artar. Eski sürümden başlayan form, yeni halin üzerine yazamaz.
+    version: integer("version").notNull().default(1),
+  },
+  (tablo) => [
+    index("event_club_id_idx").on(tablo.clubId),
+    check("event_ends_after_start", sql`${tablo.endsAt} > ${tablo.startsAt}`),
+    check("event_capacity_min", sql`${tablo.capacity} >= 1`),
   ],
 );
