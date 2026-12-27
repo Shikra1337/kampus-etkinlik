@@ -73,6 +73,44 @@ Yönetici sayfasından anında kapanır, siteyi yeniden yayınlamak gerekmez.
 **Demo, otomatik temizlik (5.3) bitene kadar yayında kapalı.**
 Demo ile geçici hesaplar ve IP kaydı da başlıyor. Otomatik temizlik olmadan "kısa sürede silinir" sözü tutulamazdı.
 
+## Tasarım
+
+**Zemin beyaz, düğmeler siyah.**
+Renk afişlerden gelir. Sayfanın kendisi renksiz olunca altı afiş renginin hepsiyle uyumlu kalır ve düğme her sayfada aynı görünür.
+
+**Dokunulan her şey en az 44px.**
+Site en çok telefonda kullanılacak. Küçük linklere parmakla isabet etmek zordur.
+
+**Fontlar `next/font` ile, `latin-ext` dahil yüklenir.**
+Font dosyaları kendi sitemizden gelir, ziyaretçinin tarayıcısı Google'a bağlanmaz. `latin-ext` olmasa ş, ğ ve ı başka bir fontla görünürdü.
+
+**Hazır şekil ve renkler (görsel yükleme değil).**
+Yüklenen dosya saklama yeri, boyut sınırı ve uygunsuz içerik denetimi ister. Hazır şekillerle her afiş düzgün görünür, kulüp de tasarım yapmak zorunda kalmaz.
+
+**Veritabanında yalnızca anahtar saklanır (SVG ya da renk kodu değil).**
+SVG içinde zararlı kod olabilir, rastgele renk ise yazıyı okunmaz yapabilir. Anahtar saklanınca bir çizim düzeltildiğinde eski etkinlikler de kendiliğinden düzelir.
+
+**Kulübün varsayılan afişi vardır, etkinlik onunla başlar.**
+Kulübün etkinlikleri birbirine benzer, yetkili her seferinde seçim yapmak zorunda kalmaz. Seçilmezse düz mavi olur, böylece hiçbir etkinlik afişsiz kalmaz.
+
+**Telefonda boydan boya şerit, bilgisayarda kart.**
+Dar ekranda kenar boşlukları yazıya ve şekle yer bırakmaz. Geniş ekranda ise boydan boya şerit çok uzar, kartlar yan yana sığar.
+
+**Yazı ve şekil ayrı alanlarda durur.**
+Şeklin birkaç rengi vardır, üstüne binen yazı bazı renklerde okunmazdı. Bu yüzden yer kalmayınca şekle taşmak yerine başlık küçülür.
+
+**Aynı renkte iki afişin arasında 4px boşluk vardır.**
+Telefonda afişler bitişiktir. Boşluk olmasa aynı renkteki iki etkinlik tek afiş gibi görünürdü.
+
+**Düz renkte gün sayısı yazılır.**
+Şekil seçilmeyen afiş boş görünmez, sayı da işe yarar bir bilgidir.
+
+**"Bilet okut" sayfasında afiş rengi yoktur.**
+Kapıda renk sonucu anlatır: yeşil geçerli, sarı kullanılmış, kırmızı geçersiz. Yeşil bir afiş "geçerli" sanılabilirdi.
+
+**shadcn/ui 2.1'de kurulur (1.5'te değil).**
+Pencere ve seçim kutusu gibi parçalar ilk kez yönetici sayfasında gerekiyor. Şimdiki sayfalara iki düğme biçimi yetiyor.
+
 ## Araçlar ve çalışma şekli
 
 **Neon (Supabase değil).**

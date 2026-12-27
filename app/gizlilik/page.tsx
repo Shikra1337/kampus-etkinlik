@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { SayfaBasligi } from "../../tasarim/sayfa-basligi.tsx";
 import { Iletisim } from "./iletisim.tsx";
 
 export const metadata: Metadata = { title: "Gizlilik | Kampüs Etkinlik" };
 
 export default function GizlilikSayfasi() {
   return (
-    <main className="mx-auto flex max-w-prose flex-col gap-4 p-6 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_ul]:list-disc [&_ul]:pl-5">
-      <h1 className="text-3xl font-bold">Gizlilik</h1>
+    <main className="mx-auto flex max-w-prose flex-col gap-4 px-5 py-8 [&_h2]:mt-4 [&_h2]:font-baslik [&_h2]:text-lg [&_h2]:leading-tight [&_h2]:font-bold [&_ul]:list-disc [&_ul]:pl-5">
+      <SayfaBasligi geri>Gizlilik</SayfaBasligi>
       <p>
         Kampüs Etkinlik bir öğrenci projesidir. Hangi bilgini neden tuttuğumuz ve nasıl
         sildirebileceğin burada yazar.
@@ -54,9 +54,6 @@ export default function GizlilikSayfasi() {
       <Suspense fallback={<p>…</p>}>
         <Iletisim />
       </Suspense>
-      <Link href="/" className="underline">
-        Ana sayfa
-      </Link>
     </main>
   );
 }

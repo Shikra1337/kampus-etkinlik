@@ -1,0 +1,117 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./oturum.ts";
+
+const BOYLAR = [
+  { ad: "küçük telefon", width: 320, height: 640 },
+  { ad: "telefon", width: 390, height: 844 },
+  { ad: "tablet", width: 768, height: 1024 },
+  { ad: "bilgisayar", width: 1280, height: 800 },
+];
+
+/** Yazısı şekline ya da afişin dışına taşan afişler. Şeklin kutusuna değil, çizilen parçalara bakılır. */
+const tasanlar = (page: Page) =>
+  page.locator("[data-afis]").evaluateAll((afisler) =>
+    afisler.flatMap((afis) => {
+      const aralik = document.createRange();
+      aralik.selectNodeContents(afis.querySelector("[data-yazi]")!);
+      const yazilar = [...aralik.getClientRects()];
+      const parcalar = [...afis.querySelectorAll("svg :is(path, circle, ellipse, text)")].map((p) =>
+        p.getBoundingClientRect(),
+      );
+      const kutu = afis.getBoundingClientRect();
+      const biniyor = yazilar.some((y) =>
+        parcalar.some(
+          (p) => y.left < p.right - 1 && y.right > p.left + 1 && y.top < p.bottom - 1 && y.bottom > p.top + 1,
+        ),
+      );
+      const disarida = yazilar.some((y) => y.right > kutu.right + 1 || y.bottom > kutu.bottom + 1);
+      return biniyor || disarida ? [afis.querySelector("h2")!.textContent] : [];
+    }),
+  );
+
+for (const { ad, width, height } of BOYLAR) {
+  test(`afişte yazı şeklin üstüne binmez: ${ad}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/tasarim");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("[data-afis]")).toHaveCount(26);
+    expect(await tasanlar(page)).toEqual([]);
+
+    // Bütün şekiller, afişi uzatacak kadar uzun başlıkla da denenir.
+    await page.locator("[data-afis] h2").evaluateAll((basliklar) => {
+      for (const b of basliklar) b.textContent = "Uluslararası öğrenci toplulukları buluşması ".repeat(4);
+    });
+    expect(await tasanlar(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("telefonda yalnızca aynı renkteki komşu afişlerin arasında 4px boşluk vardır", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tasarim");
+  const afisler = await page.locator("[data-afis]").evaluateAll((liste) =>
+    liste.map((a) => {
+      const { top, bottom, left, width } = a.getBoundingClientRect();
+      return { top, bottom, left, width, renk: getComputedStyle(a).backgroundColor };
+    }),
+  );
+  let ayni = 0;
+  afisler.forEach((a, i) => {
+    expect([a.left, a.width]).toEqual([0, 390]);
+    if (i === 0) return;
+    const once = afisler[i - 1];
+    if (a.renk === once.renk) ayni++;
+    expect(a.top - once.bottom).toBeCloseTo(a.renk === once.renk ? 4 : 0, 1);
+  });
+  expect(ayni).toBeGreaterThan(0);
+});
+
+test("başlıklar Unbounded 700, diğer yazılar Onest ile yazılır", async ({ page }) => {
+  await page.goto("/gizlilik");
+  const yazi = (secici: string) =>
+    page.locator(secici).first().evaluate((e) => {
+      const { fontFamily, fontWeight, color } = getComputedStyle(e);
+      return { fontFamily, fontWeight, color };
+    });
+  expect(await yazi("h1")).toMatchObject({ fontFamily: expect.stringMatching(/^"?Unbounded/), fontWeight: "700" });
+  expect(await yazi("p")).toMatchObject({ fontFamily: expect.stringMatching(/^"?Onest/), color: "rgb(17, 17, 17)" });
+  // Türkçe harflerin bulunduğu dosyalar da gerçekten yüklenir.
+  const yuklenen = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter((f) => f.status === "loaded" && /U\+0?100-/i.test(f.unicodeRange))
+      .map((f) => f.family.replaceAll('"', ""));
+  });
+  expect(yuklenen).toEqual(expect.arrayContaining([expect.stringMatching(/^Unbounded/), expect.stringMatching(/^Onest/)]));
+});
+
+test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async ({ page, context, t }) => {
+  async function kontrol(yol: string) {
+    await page.goto(yol);
+    await expect(page).toHaveURL(yol);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByText("…", { exact: true })).toHaveCount(0);
+    const kucukler = await page.locator("a, button, input:not([type=hidden])").evaluateAll((liste) =>
+      liste
+        .map((e) => ({ e, k: e.getBoundingClientRect() }))
+        .filter(({ k }) => k.width < 44 || k.height < 44)
+        .map(({ e, k }) => `${e.outerHTML} ${k.width}x${k.height}`),
+    );
+    expect(kucukler, yol).toEqual([]);
+    await expect(page.locator('a[href*="tasarim"]')).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const yol of ["/", "/giris", "/gizlilik", "/tasarim"]) await kontrol(yol);
+
+  await context.addCookies((await t.oturumAc("Ayşe Yılmaz", { onayli: false })).cerezler);
+  await kontrol("/ad-onayi");
+  await context.addCookies((await t.oturumAc("Ayşe Yılmaz")).cerezler);
+  for (const yol of ["/", "/profil"]) await kontrol(yol);
+});
+
+test("/tasarim arama motorlarına kapalıdır, diğer sayfalar değildir", async ({ page }) => {
+  await page.goto("/tasarim");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await page.goto("/");
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+});

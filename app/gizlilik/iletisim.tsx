@@ -9,7 +9,7 @@ export async function Iletisim() {
   return (
     <p>
       Hesabının silinmesini istemek, uygunsuz bir içeriği bildirmek ya da soru sormak için{" "}
-      <a href={`mailto:${eposta}`} className="underline">
+      <a href={`mailto:${eposta}`} className="py-3 wrap-anywhere underline underline-offset-4">
         {eposta}
       </a>{" "}
       adresine yaz.

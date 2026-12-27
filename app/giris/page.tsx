@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { adOnayiYolu, guvenliDonus } from "../../giris/donus.ts";
 import { getGiris } from "../../giris/index.ts";
 import { oturumdakiKisi } from "../../giris/oturum.ts";
+import { DAR_SAYFA, HATA_KUTUSU, IKINCI_DUGME, LINK } from "../../tasarim/bicimler.ts";
+import { SayfaBasligi } from "../../tasarim/sayfa-basligi.tsx";
 import { googleIleGir } from "./eylemler.ts";
 
 export const metadata: Metadata = { title: "Giriş | Kampüs Etkinlik" };
@@ -18,17 +20,17 @@ export default async function GirisSayfasi({ searchParams }: PageProps<"/giris">
   if (kisi) redirect(kisi.ad === null ? adOnayiYolu(donus) : donus);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-3xl font-bold">Giriş yap</h1>
+    <main className={DAR_SAYFA}>
+      <SayfaBasligi>Giriş yap</SayfaBasligi>
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 p-3 text-red-800">
+        <p role="alert" className={HATA_KUTUSU}>
           Giriş tamamlanamadı. Yeniden dene.
         </p>
       )}
       {getGiris() ? (
         <form action={googleIleGir} className="w-full">
           <input type="hidden" name="donus" value={donus} />
-          <button className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-gray-400 bg-white px-4 py-3 font-medium text-gray-900 hover:bg-gray-50">
+          <button className={`${IKINCI_DUGME} w-full`}>
             <GoogleSimgesi />
             Google ile giriş yap
           </button>
@@ -36,12 +38,10 @@ export default async function GirisSayfasi({ searchParams }: PageProps<"/giris">
       ) : (
         <p>Giriş bu adreste kapalı.</p>
       )}
-      <p className="text-sm text-gray-600">
-        Google&apos;dan yalnızca adın, e-postan ve profil fotoğrafın alınır.{" "}
-        <Link href="/gizlilik" className="underline">
-          Gizlilik
-        </Link>
-      </p>
+      <p>Google&apos;dan yalnızca adın, e-postan ve profil fotoğrafın alınır.</p>
+      <Link href="/gizlilik" className={LINK}>
+        Gizlilik
+      </Link>
     </main>
   );
 }
