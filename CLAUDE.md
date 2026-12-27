@@ -21,6 +21,7 @@ Başlamadan önce `SPEC.md`'de ilgili adımı oku. Yalnızca o adımı yap, sonr
 
 - Her adım güncel `main`'den açılan yeni bir branch'te yapılır ve PR ile biter. Merge'i proje sahibi yapar.
 - Her adım, önceki adımın `SPEC.md`'deki kutularını işaretler.
+- Sitede görünen bir şey yaparken önce `SPEC.md`'deki "Tasarım" bölümünü oku ve `docs/tasarim/afis-ekranlar.png` görseline bak, yeni sayfa ona benzesin.
 - `package.json`'a yeni komut eklenince yukarıdaki listeye de bir satır yazılır.
 - Şifre ve anahtar isteme, `.env.local` dosyasını okuma. Commit'ten önce git dışında olduğunu kontrol et: `git check-ignore .env.local`.
 - Bitirirken `SPEC.md`'deki her maddeyi kanıtıyla göster ve yapılanı basitçe anlat.
