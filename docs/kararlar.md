@@ -42,6 +42,18 @@ Form açıkken etkinliği kilitleseydik, sayfayı açık unutan biri herkesi bek
 **Saat, dilimi yazılmadan gönderilir ve Türkiye saatine sunucuda çevrilir.**
 Tarayıcı çevirseydi, saati başka ülkeye ayarlı bir bilgisayardan girilen etkinlik saatlerce kayardı. Kutudaki "19.00" herkes için Türkiye'de 19.00'dur.
 
+**İptal ve yayınlama da sürüm numarasına bakar.**
+Kişi, ekranda gördüğü hali onaylar. Arkadaşı o sırada saati değiştirdiyse onay artık başka bir etkinlik içindir. Bedeli: kişi güncel hali görüp bir kez daha basar.
+
+**"Başladı mı" sorusu kilit alındıktan sonra sorulur.**
+İşlem kilidi beklerken etkinlik başlayabilir. Saate önceden bakılsaydı başlamış etkinlik değiştirilebilirdi.
+
+**Etkinlik listesi önbelleğe alınmaz.**
+Yayınlanan ve iptal edilen etkinlik hemen görünmeli. Bedeli: her açılışta bir veritabanı sorgusu. Yavaş kalırsa 6.1'de kısa süreli önbelleğe bakılır.
+
+**"Bu hafta" pazar gecesi biter (önümüzdeki 7 gün değil).**
+Günlük konuşmadaki anlamı budur. Pazar günü bakan kişi yarınki etkinliği "Daha sonra" altında görür.
+
 **Yayınlanan etkinlik silinmez, iptal edilir.**
 Silinseydi öğrencinin bileti açıklama olmadan kaybolurdu.
 

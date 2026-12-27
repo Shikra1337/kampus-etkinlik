@@ -135,7 +135,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 
 ### Aynı anda gelen istekler
 
-Kayıt, bilet iptali, okutma, kod yenileme, etkinlik düzenleme, iptal ve kaldırma aynı yolu izler:
+Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, iptal ve kaldırma aynı yolu izler:
 
 1. Transaction başlar.
 2. Önce **etkinlik satırı** kilitlenir (`SELECT … FOR UPDATE`), sonra gerekiyorsa bilet satırı. Sıra hep aynıdır, böylece işlemler birbirini sonsuza kadar beklemez.
@@ -144,6 +144,7 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik düzenleme, iptal ve kaldı
 
 | Aynı anda gelen | Sonuç |
 |---|---|
+| İptal ve düzenleme | Önce işlenen geçerlidir. İptal önceyse düzenleme kaydedilmez, düzenleme önceyse iptal eden uyarı görür ve güncel hale bakıp yeniden dener |
 | Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
@@ -244,6 +245,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Yönetici işlemi, sayfa açılmadan doğrudan istekle çağrılır | Her işlem yöneticiliği kendi içinde, veritabanından kontrol eder | 2.1: yakalanan yönetici isteği başka hesapla gönderilince "bulunamadı" verir, hiçbir şey değişmez |
 | Yayın bağlantısı komut geçmişinde kalır | Komut bağlantıyı ve e-postayı kendisi sorar, yazılan bağlantı ekranda görünmez | 2.1: komut satırından verilen değer kabul edilmez |
 | Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür, var olan ve olmayan adresin yanıtı aynıdır |
+| Etkinlik sayfası herkese açılınca taslak sekme başlığından ya da link önizlemesinden sızar | Sayfa ve başlık aynı kontrolden geçer, tek soru sorulur: "bu kişi bunu görebilir mi?" | 2.3: önizleme botlarına da taslak ve olmayan adres aynı yanıtı verir |
 | Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
@@ -403,26 +405,56 @@ shadcn/ui burada kurulur, yalnızca gereken parçaları eklenir ve [Tasarım](#t
 - Taslak başka yerde değiştiyse üzerine yazılmaz.
 - Görünürlük seçimi 2.3b'de, yayınlama 2.3'te gelir.
 
-- [ ] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.
-- [ ] Test: A kulübünün yetkilisi, B kulübünün taslağını istekle değiştiremez ve silemez, B kulübüne taslak ekleyemez.
-- [ ] Test: yetkisi kaldırılan kişi açık kalan sayfasından işlem yapamaz; kulübün yetkilisi olmayan yönetici de yapamaz.
-- [ ] Test: yetkisiz kişi, var olan ve olmayan taslak adresinde aynı yanıtı alır.
-- [ ] Test: "Kulüplerim" linkini yalnızca yetkili görür; birden fazla kulübü olan hepsine ulaşır.
-- [ ] Test: bitişi başlangıçtan önce olan ve kontenjanı 1'den küçük etkinlik reddedilir.
-- [ ] Test: başlangıcı geçmişte olan ve kontenjanı 1000'den büyük etkinlik reddedilir.
-- [ ] Test: açıklamadaki HTML ve link düz yazı olarak görünür; uzunluk sınırı çalışır.
-- [ ] Test: etkinlik kulübün afişiyle başlar; listede olmayan şekil ya da renk reddedilir.
-- [ ] Test: afiş yazdıkça ve seçtikçe değişir; düz renkte seçilen tarihin günü yazar.
-- [ ] Test: tarayıcının ve sunucunun saat dilimi farklıyken de girilen ve görünen saat Türkiye saatidir.
-- [ ] Test: hata çıkınca yazılanlar kaybolmaz; başka yerde değişen taslağın üzerine yazılmaz.
-- [ ] Test: silme onay sorar, vazgeçilirse taslak kalır.
-- [ ] Kanıt: yeni sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: taslak oluşturur, düzenler ve silersin.
+- [x] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.
+- [x] Test: A kulübünün yetkilisi, B kulübünün taslağını istekle değiştiremez ve silemez, B kulübüne taslak ekleyemez.
+- [x] Test: yetkisi kaldırılan kişi açık kalan sayfasından işlem yapamaz; kulübün yetkilisi olmayan yönetici de yapamaz.
+- [x] Test: yetkisiz kişi, var olan ve olmayan taslak adresinde aynı yanıtı alır.
+- [x] Test: "Kulüplerim" linkini yalnızca yetkili görür; birden fazla kulübü olan hepsine ulaşır.
+- [x] Test: bitişi başlangıçtan önce olan ve kontenjanı 1'den küçük etkinlik reddedilir.
+- [x] Test: başlangıcı geçmişte olan ve kontenjanı 1000'den büyük etkinlik reddedilir.
+- [x] Test: açıklamadaki HTML ve link düz yazı olarak görünür; uzunluk sınırı çalışır.
+- [x] Test: etkinlik kulübün afişiyle başlar; listede olmayan şekil ya da renk reddedilir.
+- [x] Test: afiş yazdıkça ve seçtikçe değişir; düz renkte seçilen tarihin günü yazar.
+- [x] Test: tarayıcının ve sunucunun saat dilimi farklıyken de girilen ve görünen saat Türkiye saatidir.
+- [x] Test: hata çıkınca yazılanlar kaybolmaz; başka yerde değişen taslağın üzerine yazılmaz.
+- [x] Test: silme onay sorar, vazgeçilirse taslak kalır.
+- [x] Kanıt: yeni sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: taslak oluşturur, düzenler ve silersin.
 
 #### 2.3 Yayınlama, liste, iptal
+
+**Ana sayfa**
+- Yayındaki etkinlikler görseldeki gibi afiş olarak listelenir. En yakın tarihli en üstte ve büyüktür.
+- "Bu hafta" ve "Daha sonra" ayrı durur. Hafta, Türkiye saatiyle pazar gecesi biter. "Bu hafta ne var?" başlığı ilk grubun da başlığıdır.
+- Taslak, biten ve iptal edilen etkinlik listede yoktur. Başlamış ama bitmemiş etkinlik listede kalır.
+- Hiç etkinlik yoksa kısa bir yazı ve süs afişleri görünür. Sahte etkinlik yazılmaz.
+- Liste önbelleğe alınmaz: yayınlama, düzenleme ve iptal hemen görünür.
+
+**Etkinlik sayfası** (`/etkinlik/[id]`)
+- Yayınlanınca herkes açar. İptal edilen etkinlik adresinden açılır ve "İptal edildi" yazar. Yazı kırmızı ve belirgindir, kulüp sayfasındaki afişte de kırmızı etiket olur.
+- Taslak gizli kalır: yetkisiz kişi taslakla olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez.
+- Kaydol düğmesi 3.1'de gelir, o zamana kadar yerine düğme konmaz. Kalan yer yerine kontenjan yazar.
+
+**Yetkili**
+- Yayınlama ve iptal etkinliğin sayfasından yapılır ve onay sorar. İptal penceresi geri alınamadığını yazar.
+- Kulüp sayfasında taslaklar, yayındakiler ile geçmiş ve iptal edilenler ayrı durur.
+- Yayınlama, düzenleme ve iptal 2.2'deki gibi satır kilidi ve sürüm kontrolüyle çalışır. Etkinlik başka yerde değiştiyse işlem yapılmaz, nedeni yazar.
+- "Başladı mı, bitti mi" kontrolü kilitten sonra sunucunun saatiyle yapılır.
+
 - [ ] Test: taslak listede görünmez; geçmiş tarihli etkinlik yayınlanamaz ve geçmişe alınamaz.
 - [ ] Test: yayınlanan etkinlik silinemez; iptal geri alınamaz; biten etkinlik iptal edilemez.
 - [ ] Test: başlayan etkinlik düzenlenemez; saatler Türkiye saatiyle görünür.
+- [ ] Test: en yakın etkinlik en üstte ve büyüktür; "Bu hafta" ve "Daha sonra" ayrıdır; bitenler ve iptal edilenler listede yoktur.
+- [ ] Test: etkinlik yokken yazı ve süs afişleri görünür, sahte etkinlik görünmez.
+- [ ] Test: yayınlama, düzenleme ve iptal listede hemen görünür.
+- [ ] Test: yayınlanan etkinliği ziyaretçi açar; iptal edilen adresinden açılınca "İptal edildi" yazar.
+- [ ] Test: yetkisiz kişi taslakla olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez.
+- [ ] Test: yetkisiz ve yetkisi kaldırılmış kişi yayınlayamaz, düzenleyemez ve iptal edemez.
+- [ ] Test: yayınlama ve iptal onay sorar, vazgeçilirse bir şey değişmez.
+- [ ] Test: kulüp sayfasında üç grup ayrı durur.
+- [ ] Test: aynı anda gelen iptal ve düzenlemeden yalnızca biri yapılır; eski sayfadan yayınlanmaz ve iptal edilmez.
+- [ ] Test: işlem kilidi beklerken etkinlik başlar ya da biterse reddedilir.
+- [ ] Kanıt: ana sayfa, etkinlik ve kulüp sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: gizli sekmede etkinliği görür, sonra iptal edersin.
 
 #### 2.3b Linkli etkinlik
@@ -547,6 +579,7 @@ Demo yayında açılınca arkadaşlarla geniş test başlar.
 - Gelmeyenlere yaptırım
 - `.edu.tr` kısıtı
 - Etkinlik görseli yükleme
+- Link paylaşılınca önizlemede etkinliğin afişi görünsün
 - "Hesabımı sil" düğmesi
 - Kulüp silme
 - "Bildir" düğmesi ve otomatik kelime filtresi

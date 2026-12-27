@@ -24,6 +24,13 @@ export function turkiyeSaatinden(yerel: unknown): Date | null {
   return turkiyeSaati(an) === yerel ? an : null;
 }
 
+/** Bu haftanın bittiği an: Türkiye'de önümüzdeki pazartesi 00.00. */
+export function haftaninSonu(an: Date): Date {
+  const gun = new Date(`${turkiyeSaati(an).slice(0, 10)}T00:00Z`);
+  gun.setUTCDate(gun.getUTCDate() + (gun.getUTCDay() === 0 ? 1 : 8 - gun.getUTCDay()));
+  return turkiyeSaatinden(gun.toISOString().slice(0, 16))!;
+}
+
 const kisa = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long" });
 const uzun = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", dateStyle: "full" });
 

@@ -30,8 +30,8 @@ export default async function KuluplerimSayfasi() {
           baslik: ad,
           dugme: (
             <Button asChild variant="outline" className="border-white">
-              <Link href={`/kulup/${id}`} aria-label={`Taslaklar: ${ad}`}>
-                Taslaklar
+              <Link href={`/kulup/${id}`} aria-label={`Etkinlikler: ${ad}`}>
+                Etkinlikler
               </Link>
             </Button>
           ),

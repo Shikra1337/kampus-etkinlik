@@ -1,12 +1,12 @@
 "use server";
 
 // Buradaki her işlem dışarıdan doğrudan çağrılabilir, bu yüzden ilk satırı yetki kontrolüdür.
-// Kaydeden ve silen işlemler yetkiyi, etkinliği kilitledikten sonra bir kez daha kontrol eder.
+// Etkinliği değiştiren işlemler yetkiyi ve kuralları, etkinliği kilitledikten sonra bir kez daha kontrol eder.
 import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import * as islemler from "../../etkinlik/islemler.ts";
-import { etkinlikKontrol, type EtkinlikHatalari } from "../../etkinlik/kurallar.ts";
-import { kulupYetkilisiGerekli, taslakYetkilisiGerekli } from "../../kulup/yetki.ts";
+import { etkinlikKontrol, type Asama, type EtkinlikHatalari } from "../../etkinlik/kurallar.ts";
+import { etkinlikYetkilisiGerekli, kulupYetkilisiGerekli } from "../../kulup/yetki.ts";
 
 /** `hatalar` kutuların altında, `hata` düğmenin üstünde görünür. */
 export type EtkinlikDurumu = { hatalar?: EtkinlikHatalari; hata?: string };
@@ -21,29 +21,67 @@ export async function taslakEkle(kulupId: string, _onceki: EtkinlikDurumu, form:
   redirect(`/etkinlik/${id}`);
 }
 
+const BASLADI = "Etkinlik başladı, bilgileri artık değiştirilemez.";
+const KILITLI: Partial<Record<Asama, string>> = {
+  basladi: BASLADI,
+  bitti: BASLADI,
+  iptal: "Bu etkinlik iptal edildi, artık değiştirilemez.",
+};
+
 /** `surum`: formun dayandığı sürüm. */
-export async function taslakDuzelt(
+export async function etkinlikDuzelt(
   id: string,
   surum: number,
   _onceki: EtkinlikDurumu,
   form: FormData,
 ): Promise<EtkinlikDurumu> {
-  const { kisiId } = await taslakYetkilisiGerekli(id);
+  const { kisiId, etkinlik } = await etkinlikYetkilisiGerekli(id);
+  // Başlamış etkinlikte "başlangıç geçmişte olamaz" yerine asıl neden yazılsın.
+  const kilitli = KILITLI[etkinlik.asama];
+  if (kilitli) return { hata: kilitli };
   const kontrol = etkinlikKontrol(form);
   if ("hatalar" in kontrol) return kontrol;
-  const sonuc = await islemler.taslakDuzelt(id, kisiId, surum, kontrol.bilgi);
+  const sonuc = await islemler.etkinlikDuzelt(id, kisiId, surum, kontrol.bilgi);
   if (sonuc === "yok") notFound();
+  if (sonuc === "gecmis") return { hatalar: { baslangic: "Başlangıç geçmişte olamaz." } };
   if (sonuc === "degisti") {
     return {
-      hata: "Bu taslak başka yerde değiştirilmiş, o yüzden kaydedilmedi. Yazdıkların burada duruyor. Saklamak istediğini kopyala, sonra sayfayı yenileyip güncel halini düzenle.",
+      hata: "Bu etkinlik başka yerde değiştirilmiş, o yüzden kaydedilmedi. Yazdıkların burada duruyor. Saklamak istediğini kopyala, sonra sayfayı yenileyip güncel halini düzenle.",
     };
   }
+  if (sonuc !== "tamam") return { hata: KILITLI[sonuc] };
   refresh();
   redirect(`/etkinlik/${id}`);
 }
 
-export async function taslakSil(id: string): Promise<void> {
-  const { kisiId } = await taslakYetkilisiGerekli(id);
-  if (!(await islemler.taslakSil(id, kisiId))) notFound();
+// Aşağıdakiler onay penceresinden çağrılır. İşlem yapılmadıysa nedenini döner, pencere onu gösterir.
+// refresh() o durumda da çağrılır: pencere kapanınca arkadaki sayfa günceldir.
+
+const DEGISTI = "Bu etkinlik başka yerde değiştirilmiş. Pencereyi kapat, güncel haline bak, sonra yeniden dene.";
+
+export async function taslakYayinla(id: string, surum: number): Promise<string | undefined> {
+  const { kisiId } = await etkinlikYetkilisiGerekli(id);
+  const sonuc = await islemler.taslakYayinla(id, kisiId, surum);
+  if (sonuc === "yok") notFound();
   refresh();
+  if (sonuc === "gecmis") return "Başlangıcı geçmişte olan etkinlik yayınlanamaz. Önce tarihini düzelt.";
+  if (sonuc === "degisti") return DEGISTI;
+}
+
+export async function etkinlikIptal(id: string, surum: number): Promise<string | undefined> {
+  const { kisiId } = await etkinlikYetkilisiGerekli(id);
+  const sonuc = await islemler.etkinlikIptal(id, kisiId, surum);
+  if (sonuc === "yok") notFound();
+  refresh();
+  if (sonuc === "bitti") return "Etkinlik bitti, artık iptal edilemez.";
+  if (sonuc === "iptal") return "Bu etkinlik zaten iptal edilmiş.";
+  if (sonuc === "degisti") return DEGISTI;
+}
+
+export async function taslakSil(id: string): Promise<string | undefined> {
+  const { kisiId } = await etkinlikYetkilisiGerekli(id);
+  const sonuc = await islemler.taslakSil(id, kisiId);
+  if (sonuc === "yok") notFound();
+  refresh();
+  if (sonuc === "yayinlanmis") return "Bu etkinlik yayınlanmış, silinemez.";
 }

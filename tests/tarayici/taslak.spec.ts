@@ -1,65 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
-import { club, clubMember, event } from "../../db/schema.ts";
-import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
-import { RENKLER, type RenkAnahtari } from "../../tasarim/afis-sekilleri.tsx";
-import type { testGirisi } from "../test-girisi.ts";
-import { istegiYakala, yenidenGonder } from "./istek.ts";
+import { expect } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { clubMember, event } from "../../db/schema.ts";
+import {
+  bulunamadi,
+  doldur,
+  dugme,
+  kulupAc,
+  kutu,
+  link,
+  rgb,
+  taslakAc,
+  taslakAcildi,
+  taslakBul,
+  taslakSayisi,
+  yetkiyiKaldir,
+} from "./etkinlik.ts";
+import { istegiYakala, yanitinIcerigi, yenidenGonder } from "./istek.ts";
 import { test } from "./oturum.ts";
-
-type T = Awaited<ReturnType<typeof testGirisi>>;
-type Kisi = Awaited<ReturnType<T["oturumAc"]>>;
-
-const dugme = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-// Next önceki sayfaları gizleyip saklar, yalnızca görünen kutuya bakılır.
-const kutu = (page: Page, name: string) => page.getByLabel(name, { exact: true }).filter({ visible: true });
-const taslakAcildi = (page: Page) => expect(page.getByRole("heading", { level: 1, name: "Taslak", exact: true })).toBeVisible();
-const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
-const bulunamadi = (page: Page) => page.getByRole("heading", { name: "Sayfa bulunamadı" });
-const rgb = (renk: RenkAnahtari) =>
-  `rgb(${RENKLER[renk].zemin.match(/\w\w/g)!.map((p) => parseInt(p, 16)).join(", ")})`;
-
-async function kulupAc(t: T, ad: string, yetkililer: Kisi[], afis: Partial<typeof club.$inferInsert> = {}) {
-  const name = t.kulupAdi(ad);
-  const [kulup] = await t.db.insert(club).values({ name, nameKey: kulupAdiAnahtari(name), ...afis }).returning();
-  for (const { id } of yetkililer) await t.db.insert(clubMember).values({ clubId: kulup.id, userId: id });
-  return kulup;
-}
-async function taslakAc(t: T, clubId: string, title: string, degisen: Partial<typeof event.$inferInsert> = {}) {
-  const [taslak] = await t.db
-    .insert(event)
-    .values({
-      clubId,
-      title,
-      description: "Gizli açıklama",
-      place: "Gizli yer",
-      startsAt: new Date("2100-03-14T16:00Z"),
-      endsAt: new Date("2100-03-14T18:00Z"),
-      capacity: 50,
-      posterShape: "satranc",
-      posterColor: "turuncu",
-      ...degisen,
-    })
-    .returning();
-  return taslak;
-}
-const taslakBul = async (t: T, id: string) => (await t.db.select().from(event).where(eq(event.id, id)))[0];
-const taslakSayisi = (t: T, clubId: string) => t.db.$count(event, eq(event.clubId, clubId));
-const yetkiyiKaldir = (t: T, clubId: string, userId: string) =>
-  t.db.delete(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.userId, userId)));
-
-async function doldur(page: Page, degisen: Record<string, string> = {}) {
-  const degerler = {
-    "Etkinliğin adı": "Bahar konseri",
-    Başlangıç: "2100-03-14T19:00",
-    Bitiş: "2100-03-14T21:00",
-    Yer: "Açık hava sahnesi",
-    Kontenjan: "50",
-    ...degisen,
-  };
-  for (const [ad, deger] of Object.entries(degerler)) await kutu(page, ad).fill(deger);
-}
 
 test("yetkisiz kişi kulüp ve taslak sayfalarını açamaz, var olan ve olmayan adres aynı yanıtı verir", async ({
   page,
@@ -84,12 +42,11 @@ test("yetkisiz kişi kulüp ve taslak sayfalarını açamaz, var olan ve olmayan
   const olmayanlar = [randomUUID(), randomUUID()];
   const olmayan = yollar(olmayanlar[0], olmayanlar[1]);
 
-  /** Sunucunun gönderdiği yanıtın tamamı, adresteki kimlik ve istek başına değişen değerler dışında. */
   async function yanit(yol: string, cookie: string) {
     const y = await request.get(yol, { headers: { cookie } });
     const govde = await y.text();
     for (const gizli of [b.name, taslak.title, taslak.place, taslak.description]) expect(govde).not.toContain(gizli);
-    return { kod: y.status(), uzunluk: govde.length, yazi: govde.replace(/<script[\s\S]*?<\/script>/g, "") };
+    return { kod: y.status(), ...yanitinIcerigi(govde, yol.split("/")[2]) };
   }
 
   for (const kisi of [null, ogrenci, aYetkilisi, yonetici]) {
@@ -222,9 +179,9 @@ test("'Kulüplerim' linkini yalnızca yetkili görür, bütün kulüplerine ula�
   for (const { name } of kulupler) {
     await page.goto("/");
     await link(page, "Kulüplerim").click();
-    await expect(page.locator("[data-afis]")).toHaveCount(2);
+    await expect(page.locator("[data-afis]").filter({ visible: true })).toHaveCount(2);
     await expect(page.getByText(baskasi.name)).toHaveCount(0);
-    await link(page, `Taslaklar: ${name}`).click();
+    await link(page, `Etkinlikler: ${name}`).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page.getByText("Henüz taslak yok.")).toBeVisible();
   }
@@ -405,7 +362,7 @@ test("başka yerde değişen taslağın üzerine yazılmaz", async ({ page, cont
   await taslakAcildi(diger);
 
   await dugme(page, "Kaydet").click();
-  await expect(page.getByText("Bu taslak başka yerde değiştirilmiş")).toBeVisible();
+  await expect(page.getByText("Bu etkinlik başka yerde değiştirilmiş")).toBeVisible();
   await expect(kutu(page, "Yer")).toHaveValue("Benim yazdığım yer");
   expect(await taslakBul(t, id)).toMatchObject({ title: "Arkadaşımın düzelttiği", place: "Gizli yer", version: 2 });
 
