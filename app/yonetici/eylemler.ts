@@ -6,32 +6,38 @@ import { notFound, redirect } from "next/navigation";
 import { epostaDuzelt } from "../../giris/eposta.ts";
 import { yoneticiGerekli } from "../../giris/oturum.ts";
 import * as islemler from "../../kulup/islemler.ts";
-import { kulupKontrol } from "../../kulup/kurallar.ts";
+import { kulupKontrol, type KayitliKulup } from "../../kulup/kurallar.ts";
 
 const AYNI_AD = "Bu adla bir kulüp zaten var.";
+const DEGISTI = "Bu kulüp başka yerde değiştirilmiş. Güncel halini görmek için sayfayı yenile, sonra yeniden düzelt.";
 
-export type KulupDurumu = { hata?: string; kaydedildi?: boolean };
-export type YetkiliDurumu = { hata?: string; sonuc?: string; eposta?: string };
+/** `temel`: formun dayandığı hal, yani açılıştaki ya da en son kaydedilen bilgiler. */
+export type KulupDurumu = { temel: KayitliKulup; hata?: string; kaydedildi?: boolean };
+/** `yetkili`: `sonuc` yazısının anlattığı kişinin e-postası. */
+export type YetkiliDurumu = { hata?: string; sonuc?: string; yetkili?: string; eposta?: string };
 
-export async function kulupEkle(_onceki: KulupDurumu, form: FormData): Promise<KulupDurumu> {
+export async function kulupEkle({ temel }: KulupDurumu, form: FormData): Promise<KulupDurumu> {
   await yoneticiGerekli();
   const kontrol = kulupKontrol(form);
-  if ("hata" in kontrol) return kontrol;
+  if ("hata" in kontrol) return { temel, ...kontrol };
   const id = await islemler.kulupEkle(kontrol.bilgi);
-  if (!id) return { hata: AYNI_AD };
+  if (!id) return { temel, hata: AYNI_AD };
   refresh();
   redirect(`/yonetici/kulup/${id}`);
 }
 
-export async function kulupDuzelt(id: string, _onceki: KulupDurumu, form: FormData): Promise<KulupDurumu> {
+export async function kulupDuzelt(id: string, { temel }: KulupDurumu, form: FormData): Promise<KulupDurumu> {
   await yoneticiGerekli();
   const kontrol = kulupKontrol(form);
-  if ("hata" in kontrol) return kontrol;
-  const sonuc = await islemler.kulupDuzelt(id, kontrol.bilgi);
+  if ("hata" in kontrol) return { temel, ...kontrol };
+  const { ad, sekil = temel.sekil, renk = temel.renk } = kontrol.bilgi;
+  const yeni = { ad, sekil, renk };
+  const sonuc = await islemler.kulupDuzelt(id, temel, yeni);
   if (sonuc === "yok") notFound();
-  if (sonuc === "ayni-ad") return { hata: AYNI_AD };
+  if (sonuc === "ayni-ad") return { temel, hata: AYNI_AD };
+  if (sonuc === "degisti") return { temel, hata: DEGISTI };
   refresh();
-  return { kaydedildi: true };
+  return { temel: yeni, kaydedildi: true };
 }
 
 export async function yetkiliAta(kulupId: string, _onceki: YetkiliDurumu, form: FormData): Promise<YetkiliDurumu> {
@@ -50,7 +56,7 @@ export async function yetkiliAta(kulupId: string, _onceki: YetkiliDurumu, form: 
     };
   }
   refresh();
-  return { sonuc: kisi.yeni ? `${kisi.ad} artık yetkili.` : `${kisi.ad} zaten bu kulübün yetkilisi.` };
+  return { yetkili: eposta, sonuc: kisi.yeni ? `${kisi.ad} artık yetkili.` : `${kisi.ad} zaten bu kulübün yetkilisi.` };
 }
 
 export async function yetkiKaldir(kulupId: string, kisiId: string): Promise<void> {

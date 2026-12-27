@@ -5,6 +5,8 @@ export const KULUP_ADI_SINIRI = 60;
 
 /** Şekil ya da renk seçilmediyse o alan yoktur: yeni kulüp düz mavi olur, var olan kulüpte değişmez. */
 export type KulupBilgisi = { ad: string; sekil?: SekilAnahtari; renk?: RenkAnahtari };
+/** Kulübün veritabanındaki hali. */
+export type KayitliKulup = Required<KulupBilgisi>;
 
 /**
  * Aynı adı bulmak için: büyük küçük harf ve I/İ/ı/i farkı silinir. "ı" ile "i" de aynı sayılır,

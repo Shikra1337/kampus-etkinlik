@@ -9,6 +9,14 @@ if (process.argv.length > 2) {
   process.exit(1);
 }
 
+// Gerçek bir terminal değilse yazılanı terminalin kendisi gösterir, aşağıdaki gizleme işe yaramaz.
+if (!process.stdin.isTTY) {
+  console.error(
+    "Durdu: bu terminal yazdıklarını gizleyemiyor, bağlantı şifresiyle birlikte ekranda görünürdü. Komutu PowerShell'de çalıştır.",
+  );
+  process.exit(1);
+}
+
 // Klavyeden gelen, yalnızca açık bir soru sorulurken ekrana yazılır.
 let gorunur = false;
 const ekran = new Writable({

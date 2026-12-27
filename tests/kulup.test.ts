@@ -71,7 +71,7 @@ test("şekil ve renk seçilmezse kulüp düz mavi olur, düzeltirken de eskisi k
   expect(await kulupGetir(bos)).toMatchObject({ sekil: "duz", renk: "mavi" });
 
   const secili = await ekle({ ad: t.kulupAdi("Seçili"), sekil: "satranc", renk: "turuncu" });
-  await kulupDuzelt(secili, { ad: t.kulupAdi("Yeni ad") });
+  await kulupDuzelt(secili, (await kulupGetir(secili))!, { ad: t.kulupAdi("Yeni ad") });
   expect(await kulupGetir(secili)).toMatchObject({ ad: t.kulupAdi("Yeni ad"), sekil: "satranc", renk: "turuncu" });
 });
 
@@ -86,11 +86,26 @@ test("aynı adla ikinci kulüp, istekler aynı anda gelse bile eklenemez", async
 test("kulüp düzeltilirken başka kulübün adı alınamaz, kendi adının harfleri değişebilir", async () => {
   const birinci = (await kulupEkle({ ad: t.kulupAdi("Tiyatro") }))!;
   const ikinci = (await kulupEkle({ ad: t.kulupAdi("Sinema"), sekil: "film" }))!;
-  expect(await kulupDuzelt(ikinci, { ad: t.kulupAdi("TİYATRO"), sekil: "dans" })).toBe("ayni-ad");
+  const tiyatro = (await kulupGetir(birinci))!;
+  const sinema = (await kulupGetir(ikinci))!;
+  expect(await kulupDuzelt(ikinci, sinema, { ad: t.kulupAdi("TİYATRO"), sekil: "dans" })).toBe("ayni-ad");
   expect(await kulupGetir(ikinci)).toMatchObject({ ad: t.kulupAdi("Sinema"), sekil: "film" });
 
-  expect(await kulupDuzelt(birinci, { ad: t.kulupAdi("TİYATRO") })).toBe("tamam");
-  expect(await kulupDuzelt(randomUUID(), { ad: t.kulupAdi("Olmayan") })).toBe("yok");
+  expect(await kulupDuzelt(birinci, tiyatro, { ad: t.kulupAdi("TİYATRO") })).toBe("tamam");
+  expect(await kulupDuzelt(randomUUID(), tiyatro, { ad: t.kulupAdi("Olmayan") })).toBe("yok");
+});
+
+test("aynı halden başlayan iki düzeltme aynı anda gelirse yalnızca biri kaydedilir", async () => {
+  const id = (await kulupEkle({ ad: t.kulupAdi("Dans") }))!;
+  const temel = (await kulupGetir(id))!;
+  const sonuclar = await Promise.all([
+    kulupDuzelt(id, temel, { ad: t.kulupAdi("Dans Topluluğu"), sekil: "duz", renk: "mavi" }),
+    kulupDuzelt(id, temel, { ad: temel.ad, sekil: "duz", renk: "sari" }),
+  ]);
+  expect(sonuclar.toSorted()).toEqual(["degisti", "tamam"]);
+  expect(await kulupGetir(id)).toMatchObject(
+    sonuclar[0] === "tamam" ? { ad: t.kulupAdi("Dans Topluluğu"), renk: "mavi" } : { ad: temel.ad, renk: "sari" },
+  );
 });
 
 test.each([

@@ -46,7 +46,7 @@ export default async function KulupSayfasi({ params }: PageProps<"/yonetici/kulu
             ))}
           </ul>
         )}
-        <YetkiliFormu eylem={yetkiliAta.bind(null, id)} />
+        <YetkiliFormu eylem={yetkiliAta.bind(null, id)} yetkililer={yetkililer.map((kisi) => kisi.eposta)} />
       </section>
     </main>
   );

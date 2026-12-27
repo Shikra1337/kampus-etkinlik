@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { adDuzelt } from "../../../giris/ad.ts";
+import type { KayitliKulup } from "../../../kulup/kurallar.ts";
 import { Afis, AfisSekli } from "../../../tasarim/afis.tsx";
 import {
   RENKLER,
@@ -23,13 +25,16 @@ export function KulupFormu({
   dugme,
 }: {
   eylem: (onceki: KulupDurumu, form: FormData) => Promise<KulupDurumu>;
-  ilk: { ad: string; sekil: SekilAnahtari; renk: RenkAnahtari };
+  ilk: KayitliKulup;
   dugme: string;
 }) {
-  const [durum, gonder, bekliyor] = useActionState(eylem, {});
+  const [durum, gonder, bekliyor] = useActionState(eylem, { temel: ilk });
   const [ad, setAd] = useState(ilk.ad);
   const [sekil, setSekil] = useState(ilk.sekil);
   const [renk, setRenk] = useState(ilk.renk);
+  // Kaydettikten sonra yapılan değişiklik henüz kaydedilmemiştir, yanında "kaydedildi" yazmaz.
+  const { temel } = durum;
+  const kaydedilmisHali = adDuzelt(ad) === temel.ad && sekil === temel.sekil && renk === temel.renk;
 
   return (
     <form
@@ -115,7 +120,7 @@ export function KulupFormu({
         <div className="flex flex-col gap-3">
           <div id="kulup-sonuc" aria-live="polite">
             {durum.hata && <p className={HATA_KUTUSU}>{durum.hata}</p>}
-            {durum.kaydedildi && <p className={BASARI_KUTUSU}>Kulüp kaydedildi.</p>}
+            {durum.kaydedildi && kaydedilmisHali && <p className={BASARI_KUTUSU}>Kulüp kaydedildi.</p>}
           </div>
           <Button disabled={bekliyor}>{dugme}</Button>
         </div>

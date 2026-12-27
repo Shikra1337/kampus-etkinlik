@@ -54,9 +54,15 @@ test("komut veritabanının türünü adından anlar, tanımadığında durur", 
   expect(() => veritabaniTuru("gizli-ama-bozuk")).toThrow(/^(?!.*gizli-ama-bozuk)/);
 });
 
+// Test süreci terminal değildir. Komut, yazılanı gizleyebilen bir terminalde çalıştığını sansın.
+const TERMINAL_TAKLIDI = [
+  "--import",
+  "data:text/javascript,process.stdin.isTTY=true;process.stdin.setRawMode=()=>process.stdin",
+];
+
 /** Komutu gerçekten çalıştırır ve sorularını klavyeden yazar gibi yanıtlar. */
-async function komut(yanitlar: [soru: string, yanit: string][], ekler: string[] = []) {
-  const surec = spawn(process.execPath, ["scripts/yonetici.ts", ...ekler], { stdio: "pipe" });
+async function komut(yanitlar: [soru: string, yanit: string][], ekler: string[] = [], onAyar = TERMINAL_TAKLIDI) {
+  const surec = spawn(process.execPath, [...onAyar, "scripts/yonetici.ts", ...ekler], { stdio: "pipe" });
   let ekran = "";
   let okunan = 0;
   const kalan = [...yanitlar];
@@ -103,6 +109,13 @@ test("komut yöneticiliği onayla verir ve aynı komutla geri alır, bağlantıy
     expect(ekran).toContain(kisi.eposta.toUpperCase());
     for (const gizli of [adres, hostname, password]) expect(ekran.includes(gizli)).toBe(false);
   }
+});
+
+test("komut, yazılanı gizleyemediği terminalde bağlantıyı sormadan durur", async () => {
+  const { ekran, kod, sorulmayan } = await komut([["bağlantısını yapıştır", "cok-gizli-deger"]], [], []);
+  expect({ kod, sorulmayan }).toEqual({ kod: 1, sorulmayan: 1 });
+  expect(ekran).toContain("yazdıklarını gizleyemiyor");
+  expect(ekran).toContain("PowerShell");
 });
 
 test("komut hiç giriş yapmamış kişiyi, bozuk bağlantıyı ve komut satırındaki değeri kabul etmez", async () => {

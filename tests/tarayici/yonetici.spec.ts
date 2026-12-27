@@ -229,6 +229,54 @@ test("kulüp eklenir ve düzeltilir, afiş seçtikçe değişir, aynı ad redded
   await expect(page.getByText(ikinciAd)).toHaveCount(0);
 });
 
+test("'Kulüp kaydedildi' yazısı kaydedilmemiş değişikliğin yanında durmaz", async ({ page, context, t }) => {
+  await context.addCookies((await t.oturumAc("Yönetici", { yonetici: true })).cerezler);
+  const kulup = await kulupAc(t, "Kaydetme");
+  const kaydedildi = page.getByText("Kulüp kaydedildi.").filter({ visible: true });
+  const sec = (name: string) => page.getByRole("radio", { name, exact: true }).click();
+  await page.goto("/yonetici");
+  const duzenle = page.getByRole("link", { name: `Düzenle: ${kulup.name}` });
+  await duzenle.click();
+  await sec("Sarı");
+  await dugme(page, "Kaydet").click();
+  await expect(kaydedildi).toBeVisible();
+
+  await sec("Mor");
+  await expect(kaydedildi).toHaveCount(0);
+  // Next sayfayı saklar: geri dönünce seçim durur ama kaydedilmiş gibi görünmez.
+  await page.getByRole("link", { name: "Kulüpler" }).click();
+  await duzenle.click();
+  await expect(page.getByRole("radio", { name: "Mor", exact: true })).toBeChecked();
+  await expect(kaydedildi).toHaveCount(0);
+  expect(await kulupBul(t, kulup.name)).toMatchObject({ posterColor: "sari" });
+
+  await dugme(page, "Kaydet").click();
+  await expect(kaydedildi).toBeVisible();
+  expect(await kulupBul(t, kulup.name)).toMatchObject({ posterColor: "mor" });
+});
+
+test("eski kalmış form, başka yerde yapılan düzeltmeyi silmez", async ({ page, context, t }) => {
+  await context.addCookies((await t.oturumAc("Yönetici", { yonetici: true })).cerezler);
+  const kulup = await kulupAc(t, "Eski Form");
+  await page.goto(`/yonetici/kulup/${kulup.id}`);
+  const yeniAd = t.kulupAdi("Başka Yerde Düzeltilen");
+  await t.db.update(club).set({ name: yeniAd, nameKey: kulupAdiAnahtari(yeniAd) }).where(eq(club.id, kulup.id));
+
+  const kaydet = async () => {
+    await page.getByRole("radio", { name: "Sarı", exact: true }).click();
+    await dugme(page, "Kaydet").click();
+  };
+  await kaydet();
+  await expect(page.getByText("Bu kulüp başka yerde değiştirilmiş.")).toBeVisible();
+  expect(await kulupBul(t, yeniAd)).toMatchObject({ name: yeniAd, posterColor: "mavi" });
+
+  await page.reload();
+  await expect(kutu(page, "Kulübün adı")).toHaveValue(yeniAd);
+  await kaydet();
+  await expect(page.getByText("Kulüp kaydedildi.")).toBeVisible();
+  expect(await kulupBul(t, yeniAd)).toMatchObject({ name: yeniAd, posterColor: "sari" });
+});
+
 test("sayfadan gönderilen listede olmayan şekil ve renk reddedilir", async ({ page, context, t }) => {
   await context.addCookies((await t.oturumAc("Yönetici", { yonetici: true })).cerezler);
   const ad = t.kulupAdi("Kötü Afiş");
@@ -288,6 +336,21 @@ test("e-postayla yetkili atanır ve kaldırılır", async ({ page, context, t })
   // Pencere kapanınca sayfa yeniden kullanılabilir.
   await ata(kisi.eposta);
   await expect(page.getByText("Can Demir artık yetkili.")).toBeVisible();
+});
+
+test("yetkisi kaldırılan kişi için 'artık yetkili' yazısı kalmaz", async ({ page, context, t }) => {
+  await context.addCookies((await t.oturumAc("Yönetici", { yonetici: true })).cerezler);
+  const kulup = await kulupAc(t, "Yanlış Atama");
+  const kisi = await t.oturumAc("Can Demir");
+  await page.goto(`/yonetici/kulup/${kulup.id}`);
+  await kutu(page, "e-postası").fill(kisi.eposta);
+  await dugme(page, "Yetkili yap").click();
+  await expect(page.getByText("Can Demir artık yetkili.")).toBeVisible();
+
+  await dugme(page, "Yetkiyi kaldır: Can Demir").click();
+  await dugme(page, "Yetkiyi kaldır").click();
+  await expect(page.getByText("henüz yetkilisi yok")).toBeVisible();
+  await expect(page.getByText("Can Demir artık yetkili.")).toHaveCount(0);
 });
 
 test("olmayan kulübün adresi yöneticiye de bulunamadı verir", async ({ page, context, t }) => {

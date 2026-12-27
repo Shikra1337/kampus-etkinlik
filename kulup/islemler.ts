@@ -3,7 +3,7 @@
 import { and, count, eq } from "drizzle-orm";
 import { getDb } from "../db/index.ts";
 import { club, clubMember, user } from "../db/schema.ts";
-import { kulupAdiAnahtari, type KulupBilgisi } from "./kurallar.ts";
+import { kulupAdiAnahtari, type KayitliKulup, type KulupBilgisi } from "./kurallar.ts";
 
 const alanlar = ({ ad, sekil, renk }: KulupBilgisi) => ({
   name: ad,
@@ -49,10 +49,22 @@ export async function kulupEkle(bilgi: KulupBilgisi): Promise<string | null> {
   return yeni?.id ?? null;
 }
 
-export async function kulupDuzelt(id: string, bilgi: KulupBilgisi): Promise<"tamam" | "yok" | "ayni-ad"> {
+/** `temel`, düzeltmeye başlarken görülen haldir. Kulüp o arada değiştiyse üzerine yazılmaz, "degisti" döner. */
+export async function kulupDuzelt(
+  id: string,
+  temel: KayitliKulup,
+  bilgi: KulupBilgisi,
+): Promise<"tamam" | "yok" | "ayni-ad" | "degisti"> {
+  const degismedi = and(
+    eq(club.id, id),
+    eq(club.name, temel.ad),
+    eq(club.posterShape, temel.sekil),
+    eq(club.posterColor, temel.renk),
+  );
   try {
-    const degisen = await getDb().update(club).set(alanlar(bilgi)).where(eq(club.id, id)).returning({ id: club.id });
-    return degisen.length > 0 ? "tamam" : "yok";
+    const degisen = await getDb().update(club).set(alanlar(bilgi)).where(degismedi).returning({ id: club.id });
+    if (degisen.length > 0) return "tamam";
+    return (await kulupGetir(id)) ? "degisti" : "yok";
   } catch (hata) {
     // 23505: tekillik kuralı. Bu tabloda değişebilen tek tekil alan adın anahtarıdır.
     if (hata instanceof Error && (hata.cause as { code?: string } | undefined)?.code === "23505") return "ayni-ad";
