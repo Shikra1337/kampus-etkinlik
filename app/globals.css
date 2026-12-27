@@ -4,6 +4,21 @@
   --color-yazi: #111111;
   --font-sans: var(--font-onest);
   --font-baslik: var(--font-unbounded);
+
+  /* shadcn/ui parçalarının beklediği adlar, bizim renklerimizle. */
+  --color-background: #ffffff;
+  --color-foreground: var(--color-yazi);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-yazi);
+  --color-primary: var(--color-yazi);
+  --color-primary-foreground: #ffffff;
+  --color-accent: #f0f0f0;
+  --color-accent-foreground: var(--color-yazi);
+  --color-muted: #f0f0f0;
+  --color-muted-foreground: #555555;
+  --color-border: var(--color-yazi);
+  --color-input: var(--color-yazi);
+  --color-ring: var(--color-yazi);
 }
 
 @layer base {

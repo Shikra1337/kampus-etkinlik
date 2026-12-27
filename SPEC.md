@@ -48,9 +48,11 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 - Ad profilden değişebilir. Bilet kayıt anındaki adı saklar, değişiklik mevcut biletleri etkilemez. Profil sayfası bunu yazar.
 - "Kaydol"a basıp giriş yapan kişi, ad onayından sonra bile aynı etkinliğe döner. Otomatik kaydolmaz. Dönüş adresi yalnızca kendi sitemiz olabilir.
 - Herkes öğrenci olarak başlar. Kulüp yetkisi yalnızca o kulüpte geçerlidir, bir kulübün birden fazla yetkilisi olabilir.
-- İlk yönetici, e-postanın çalıştırırken verildiği bir komutla atanır. E-posta koda yazılmaz, siteden kimse yönetici olamaz.
-- Yönetici sayfası: kulüp ekle, e-postayla yetkili ata, yetkiyi kaldır. Atanacak kişi önce bir kez giriş yapmış olmalıdır.
-- Bütün yetki kontrolleri her istekte sunucuda yapılır. Kaldırılan yetki hemen geçersiz olur.
+- Yöneticilik yalnızca bilgisayardaki bir komutla verilir ve aynı komutla geri alınır (2.1). E-posta koda yazılmaz, siteden kimse yönetici olamaz.
+- Yönetici sayfası: kulüp ekle, kulübün adını ve afişini düzelt, e-postayla yetkili ata, yetkiyi kaldır. Atanacak kişi önce bir kez giriş yapmış olmalıdır, yapmadıysa sayfa bunu açıkça yazar.
+- Yönetici olmayan kişi (ziyaretçi dahil) yönetici sayfalarında "bulunamadı" görür. Yönetici sayfasının linkini yalnızca yönetici görür.
+- Aynı adla ikinci kulüp olamaz. Büyük küçük harf, fazla boşluk ve `ı`/`i` farkı sayılmaz.
+- Bütün yetki kontrolleri her istekte sunucuda, yalnızca sayfada değil **her işlemin içinde de** yapılır. Kaldırılan yetki hemen geçersiz olur.
 
 ### Kim neyi görür
 
@@ -178,7 +180,7 @@ Sitenin görünümü: [docs/tasarim/afis-ekranlar.png](docs/tasarim/afis-ekranla
 - Zemin beyaz, yazı `#111111`.
 - Ana düğme siyah ve yuvarlaktır. İkinci düğme beyaz ve 2px siyah çerçevelidir. Dokunulan her şey en az 44px'tir.
 - Başlıklar Unbounded 700, diğer yazılar Onest. İkisi de `next/font` ile, `latin` ve `latin-ext` (ş, ğ, ı için) olarak yüklenir.
-- shadcn/ui 2.1'de kurulur ve bu tasarıma uydurulur.
+- shadcn/ui parçaları `tasarim/ui/` klasöründedir ve bu tasarıma uydurulmuştur. Yalnızca gereken parça eklenir.
 
 ### Afiş
 
@@ -192,7 +194,8 @@ Sitenin görünümü: [docs/tasarim/afis-ekranlar.png](docs/tasarim/afis-ekranla
 
 ### Şekil ve renk seçimi
 
-- Her kulübün varsayılan şekli ve rengi vardır, yönetici kulübü eklerken seçer (2.1). Seçilmezse düz mavi olur.
+- Her kulübün varsayılan şekli ve rengi vardır, yönetici kulübü eklerken seçer ve sonradan düzeltebilir (2.1). Seçilmezse düz mavi olur.
+- Seçim ekranı görseldeki "Afiş seçme" ekranına benzer: üstte canlı afiş, altında renkler ve şekiller. Etkinliğin günü olmadığı için kulübün düz afişinde sayı yazılmaz.
 - Etkinlik kulübün afişiyle başlar, yetkili şekli ve rengi değiştirebilir (2.2).
 - Veritabanında yalnızca anahtar saklanır (örneğin `satranc` ve `mavi`). Sunucu listede olmayan değeri reddeder. SVG, dosya ya da renk kodu kabul edilmez.
 
@@ -206,7 +209,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 |---|---|---|
 | `user` | ad (Google), onaylanan ad, e-posta, `is_admin`, `is_demo`, `demo_view`, son giriş | 1.3, 1.4, 2.1, 5.1 |
 | `session`, `account`, `verification` | Better Auth'un kendi tabloları | 1.3 |
-| `club` | ad, varsayılan afiş (`poster_shape`, `poster_color`; seçilmezse `duz` ve `mavi`), `is_demo` | 2.1 |
+| `club` | ad, `name_key` (adın harf farkı silinmiş hali, tekil), varsayılan afiş (`poster_shape`, `poster_color`; seçilmezse `duz` ve `mavi`), `is_demo` | 2.1 |
 | `club_member` | `club_id`, `user_id`; ikisi birlikte tekil | 2.1 |
 | `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
 | `ticket` | `event_id`, `user_id`, `holder_name`, `status` (geçerli, kullanıldı, iptal), `qr_token` (tekil), `short_code` (tekil), kayıt anındaki yer ve saatler, `used_at`, `used_by` | 3.1, 3.2, 4.1 |
@@ -226,7 +229,9 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 |---|---|---|
 | Öğrenci başkasının biletini açar | Sunucu bilet sahibini kontrol eder | 3.2: başkasının bileti "bulunamadı" verir |
 | Yetkili başka kulübün etkinliğini yönetir | Yetki kulüp üyeliğinden, her istekte okunur | 2.2: başka kulübün yetkilisi reddedilir |
-| Kullanıcı kendini yönetici yapar | Yöneticilik yalnızca komutla verilir, profil isteğinde bu alan kabul edilmez | 2.1: istekle gönderilen `is_admin` yok sayılır |
+| Kullanıcı kendini yönetici yapar | Yöneticilik yalnızca komutla verilir. Alan Better Auth'ta `input: false` olduğu için istekle gelen değer kabul edilmez | 2.1: istekle gönderilen `is_admin`, Better Auth'un kullanıcı güncelleme adresinde de işe yaramaz |
+| Yönetici işlemi, sayfa açılmadan doğrudan istekle çağrılır | Her işlem yöneticiliği kendi içinde, veritabanından kontrol eder | 2.1: yakalanan yönetici isteği başka hesapla gönderilince "bulunamadı" verir, hiçbir şey değişmez |
+| Yayın bağlantısı komut geçmişinde kalır | Komut bağlantıyı ve e-postayı kendisi sorar, yazılan bağlantı ekranda görünmez | 2.1: komut satırından verilen değer kabul edilmez |
 | Taslağın adresi tahmin edilir | Taslak yalnızca yetkiliye açılır | 2.2: yetkisiz kişi "bulunamadı" görür |
 | Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
@@ -321,28 +326,48 @@ Google giriş ayarı yalnızca test kullanıcılarına değil herkese açılır.
 #### 1.5 Tasarım
 [Tasarım](#tasarım) bölümündeki görünüm mevcut sayfalara uygulanır: ana sayfa, giriş, ad onayı, profil, gizlilik. Sayfaların çalışma şekli değişmez, ana sayfada sahte etkinlik olmaz. Bütün şekilleri ve renkleri gösteren `/tasarim` sayfası eklenir. Tablo oluşturulmaz, shadcn/ui kurulmaz.
 
-- [ ] Test: bütün şekil ve renk birleşimleri hatasız çizilir.
-- [ ] Test: listede olmayan şekil ve renk anahtarı reddedilir.
-- [ ] Test: afişte yazı şeklin üstüne binmez; aynı renkte arka arkaya gelen afişlerin arasında 4px boşluk vardır.
-- [ ] Test: dokunulan her şey en az 44px'tir.
-- [ ] Test: `/tasarim` sayfası `noindex` taşır ve hiçbir sayfada linki yoktur.
-- [ ] Kanıt: değişen sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: siteyi ve `/tasarim` sayfasını telefonda ve bilgisayarda açarsın.
+- [x] Test: bütün şekil ve renk birleşimleri hatasız çizilir.
+- [x] Test: listede olmayan şekil ve renk anahtarı reddedilir.
+- [x] Test: afişte yazı şeklin üstüne binmez; aynı renkte arka arkaya gelen afişlerin arasında 4px boşluk vardır.
+- [x] Test: dokunulan her şey en az 44px'tir.
+- [x] Test: `/tasarim` sayfası `noindex` taşır ve hiçbir sayfada linki yoktur.
+- [x] Kanıt: değişen sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: siteyi ve `/tasarim` sayfasını telefonda ve bilgisayarda açarsın.
 
 ### Aşama 2: Kulüp ve etkinlik
 
 #### 2.1 Yönetici, kulüp, yetkili
 > Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
 
-shadcn/ui burada kurulur ve [Tasarım](#tasarım) bölümüne uydurulur.
+shadcn/ui burada kurulur, yalnızca gereken parçaları eklenir ve [Tasarım](#tasarım) bölümüne uydurulur.
 
-- [ ] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz.
-- [ ] Test: istekle gönderilen `is_admin` yok sayılır.
-- [ ] Test: giriş yapmamış kişinin e-postası atanamaz; kaldırılan yetki hemen geçersiz olur.
+**Yetki**
+- Yönetici kontrolü sayfada ve her işlemin içinde, sunucuda yapılır. Yönetici olmayan "bulunamadı" görür.
+- `is_admin`, Better Auth'ta `input: false`'tur.
+- Yönetici sayfasının linkini yalnızca yönetici görür.
+
+**Kulüp**
+- Eklerken ad, şekil ve renk seçilir, afiş canlı görünür. Ekran, görseldeki "Afiş seçme" ekranına benzer.
+- Kulübün adı ve afişi sonradan düzeltilebilir.
+- Aynı adla ikinci kulüp eklenemez, büyük küçük harf farkı sayılmaz. Bunu veritabanı da korur.
+- Yetkili atarken e-postadaki boşluk ve büyük harf sorun çıkarmaz. Kişi hiç giriş yapmamışsa bu açıkça yazılır.
+
+**Yönetici komutu** (`npm run yonetici`)
+- Veritabanı bağlantısını (gizli girişle) ve e-postayı kendisi sorar. Değerler dosyaya ya da komut geçmişine yazılmaz, komut satırından kabul edilmez.
+- Geliştirme mi yayın mı olduğunu yazar ve onay ister. Kişi zaten yöneticiyse aynı komut yöneticiliği geri alır.
+- Yayında yalnızca proje sahibi çalıştırır.
+
+- [ ] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz, "bulunamadı" görür.
+- [ ] Test: yönetici sayfasının linkini yalnızca yönetici görür.
+- [ ] Test: istekle gönderilen `is_admin` yok sayılır; Better Auth'un kullanıcı güncelleme adresinden de değiştirilemez.
+- [ ] Test: giriş yapmamış kişinin e-postası atanamaz ve nedeni yazılır; e-postadaki boşluk ve büyük harf sorun çıkarmaz.
+- [ ] Test: kaldırılan yetki ve geri alınan yöneticilik hemen geçersiz olur.
 - [ ] Test: listede olmayan şekil ya da renk reddedilir; seçilmezse kulüp düz mavi olur.
+- [ ] Test: aynı adla ikinci kulüp, harf farkıyla ya da aynı anda gelse bile eklenemez; ad ve afiş sonradan düzeltilebilir.
+- [ ] Test: seçilen ad, şekil ve renk afişte hemen görünür.
+- [ ] Test: yönetici komutu veritabanının türünü yazar, onaysız değişiklik yapmaz, yöneticiliği verir ve geri alır.
+- [ ] Kanıt: yönetici sayfalarının telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: komutla yönetici olur, kulüp ekler, yetkili atar ve kaldırırsın.
-
-Yönetici komutu yayında çalıştırılırken veritabanı bağlantısını terminalde gizli girişle ister. Bağlantıyı proje sahibi yapıştırır, değer dosyaya ya da komut geçmişine yazılmaz.
 
 #### 2.2 Taslak
 - [ ] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.

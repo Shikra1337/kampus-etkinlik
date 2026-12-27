@@ -27,6 +27,8 @@ export function girisSecenekleri(ayar: GirisAyari, db: ReturnType<typeof getDb>)
       additionalFields: {
         // Yalnızca kendi kodumuz yazar (app/ad-eylemleri.ts), Better Auth istekle gelen değeri kabul etmez.
         confirmedName: { type: "string", required: false, input: false },
+        // Yalnızca yönetici komutu yazar (giris/yonetici-komutu.ts).
+        isAdmin: { type: "boolean", required: false, input: false },
       },
     },
     account: { updateAccountOnSignIn: false },

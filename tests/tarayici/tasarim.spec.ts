@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { club } from "../../db/schema.ts";
+import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { test } from "./oturum.ts";
 
 const BOYLAR = [
@@ -98,6 +100,7 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
         .map(({ e, k }) => `${e.outerHTML} ${k.width}x${k.height}`),
     );
     expect(kucukler, yol).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), yol).toBeLessThanOrEqual(320);
     await expect(page.locator('a[href*="tasarim"]')).toHaveCount(0);
   }
   await page.setViewportSize({ width: 320, height: 640 });
@@ -107,6 +110,11 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   await kontrol("/ad-onayi");
   await context.addCookies((await t.oturumAc("Ayşe Yılmaz")).cerezler);
   for (const yol of ["/", "/profil"]) await kontrol(yol);
+
+  await context.addCookies((await t.oturumAc("Ayşe Yılmaz", { yonetici: true })).cerezler);
+  const name = t.kulupAdi("Uluslararası Öğrenci Toplulukları Buluşması");
+  const [{ id }] = await t.db.insert(club).values({ name, nameKey: kulupAdiAnahtari(name) }).returning();
+  for (const yol of ["/", "/yonetici", "/yonetici/kulup/yeni", `/yonetici/kulup/${id}`]) await kontrol(yol);
 });
 
 test("/tasarim arama motorlarına kapalıdır, diğer sayfalar değildir", async ({ page }) => {

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { testUtils, type TestHelpers } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { testAdresi } from "../db/adres.ts";
 import { havuzAc } from "../db/havuz.ts";
@@ -35,22 +35,30 @@ export async function testGirisi(ayar: GirisAyari, ortam: Ortam = process.env) {
   const giris = betterAuth({ ...girisSecenekleri(ayar, db), plugins: [testUtils()] });
   const { test } = (await giris.$context) as unknown as { test: TestHelpers };
   const kisiler: string[] = [];
+  const kulupEki = randomBytes(6).toString("hex");
 
   return {
     db,
     giris,
+    /** Bu çalışmaya özel kulüp adı. Bu adlarla açılan kulüpler sonunda silinir. */
+    kulupAdi: (ad: string) => `${ad} ${kulupEki}`,
     /** `onayli: false` ilk kez giren ya da ad onayı gelmeden önce girmiş hesaptır. */
-    async oturumAc(ad = "Test Kişisi", { onayli = true } = {}) {
+    async oturumAc(ad = "Test Kişisi", { onayli = true, yonetici = false } = {}) {
       const eposta = `${randomUUID()}@test.invalid`;
       const kisi = await test.saveUser(test.createUser({ name: ad, email: eposta }));
       kisiler.push(kisi.id);
       if (onayli) {
         await db.update(schema.user).set({ confirmedName: ad }).where(eq(schema.user.id, kisi.id));
       }
+      if (yonetici) await this.yoneticiYap(kisi.id);
       const { cookies, headers } = await test.login({ userId: kisi.id });
       return { id: kisi.id, ad, eposta, cerezler: cookies, basliklar: headers };
     },
+    async yoneticiYap(id: string, isAdmin = true) {
+      await db.update(schema.user).set({ isAdmin }).where(eq(schema.user.id, id));
+    },
     async kapat() {
+      await db.delete(schema.club).where(like(schema.club.nameKey, `%${kulupEki}%`));
       for (const id of kisiler) await db.delete(schema.user).where(eq(schema.user.id, id));
       await havuz.end();
     },

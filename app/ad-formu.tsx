@@ -2,6 +2,7 @@
 
 import { useActionState, type ReactNode } from "react";
 import { ANA_DUGME, BASARI_KUTUSU, HATA_KUTUSU } from "../tasarim/bicimler.ts";
+import { Input } from "../tasarim/ui/input.tsx";
 import type { AdDurumu } from "./ad-eylemleri.ts";
 
 type Ozellikler = {
@@ -23,7 +24,7 @@ export function AdFormu({ eylem, ilkAd, dugme, donus, children }: Ozellikler) {
       <label htmlFor="ad" className="font-medium">
         Ad soyad
       </label>
-      <input
+      <Input
         id="ad"
         name="ad"
         autoComplete="name"
@@ -31,7 +32,6 @@ export function AdFormu({ eylem, ilkAd, dugme, donus, children }: Ozellikler) {
         readOnly={bekliyor} // Yanıt gelince form yenilenir, o arada yazılan silinirdi.
         aria-invalid={Boolean(durum.hata)}
         aria-describedby="ad-aciklama ad-sonuc"
-        className="min-h-12 rounded-2xl border-2 border-yazi bg-white px-4 py-2"
       />
       <p id="ad-aciklama">
         {children}
