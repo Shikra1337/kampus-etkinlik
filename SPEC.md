@@ -7,7 +7,7 @@ Arayüz Türkçe, sade ve mobil öncelikli. Saatler Türkiye saatiyle (`Europe/I
 
 Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 
-**İçindekiler:** [Araçlar](#araçlar) · [Çalışma şekli](#çalışma-şekli) · [Kurallar](#kurallar) · [Tablolar](#tablolar) · [Güvenlik](#güvenlik) · [Adımlar](#adımlar) · [Sonra](#sonra)
+**İçindekiler:** [Araçlar](#araçlar) · [Çalışma şekli](#çalışma-şekli) · [Kurallar](#kurallar) · [Tasarım](#tasarım) · [Tablolar](#tablolar) · [Güvenlik](#güvenlik) · [Adımlar](#adımlar) · [Sonra](#sonra)
 
 ---
 
@@ -20,7 +20,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 | Veritabanı | PostgreSQL (Neon, ücretsiz plan, Frankfurt); geliştirme, test ve yayın için üç ayrı veritabanı |
 | Veritabanına erişim | Drizzle, etkileşimli transaction destekleyen WebSocket bağlantısıyla (`neon-ws`) |
 | Giriş | Better Auth |
-| Görünüm | Tailwind, shadcn/ui |
+| Görünüm | Tailwind, `next/font` (Unbounded ve Onest), 2.1'den itibaren shadcn/ui |
 | Test | Vitest (kurallar), Playwright (tarayıcıda ana akış) |
 
 ## Çalışma şekli
@@ -168,6 +168,36 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik düzenleme, iptal ve kaldı
 
 ---
 
+## Tasarım
+
+Sitenin görünümü: [docs/tasarim/afis-ekranlar.png](docs/tasarim/afis-ekranlar.png). Görünen her adım buna bakar.
+Şekiller ve renkler: [tasarim/afis-sekilleri.tsx](tasarim/afis-sekilleri.tsx) (25 şekil, düz renk ve 6 renk). Hepsi `/tasarim` sayfasında görünür.
+
+### Genel
+
+- Zemin beyaz, yazı `#111111`.
+- Ana düğme siyah ve yuvarlaktır. İkinci düğme beyaz ve 2px siyah çerçevelidir. Dokunulan her şey en az 44px'tir.
+- Başlıklar Unbounded 700, diğer yazılar Onest. İkisi de `next/font` ile, `latin` ve `latin-ext` (ş, ğ, ı için) olarak yüklenir.
+- shadcn/ui 2.1'de kurulur ve bu tasarıma uydurulur.
+
+### Afiş
+
+- **Telefon:** afişler boydan boya alt alta durur, şekil sağdadır.
+- **Bilgisayar:** afişler yuvarlak köşeli kartlardır, yazı üstte, şekil sağ alttadır.
+- İlk etkinlik daha büyüktür.
+- Yazı şeklin üstüne binmez. Uzun başlık küçülür ve satıra bölünür.
+- Aynı renkte iki afiş arka arkaya gelirse aralarında 4px beyaz boşluk olur.
+- Düz renkte şekil yerine etkinliğin gün sayısı büyük ve soluk yazılır.
+- "Bilet okut" sayfasında afiş ve afiş renkleri kullanılmaz. Orada yeşil, sarı ve kırmızı yalnızca bilet sonucunu gösterir.
+
+### Şekil ve renk seçimi
+
+- Her kulübün varsayılan şekli ve rengi vardır, yönetici kulübü eklerken seçer (2.1). Seçilmezse düz mavi olur.
+- Etkinlik kulübün afişiyle başlar, yetkili şekli ve rengi değiştirebilir (2.2).
+- Veritabanında yalnızca anahtar saklanır (örneğin `satranc` ve `mavi`). Sunucu listede olmayan değeri reddeder. SVG, dosya ya da renk kodu kabul edilmez.
+
+---
+
 ## Tablolar
 
 Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamptz` olarak saklanır.
@@ -176,9 +206,9 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 |---|---|---|
 | `user` | ad (Google), onaylanan ad, e-posta, `is_admin`, `is_demo`, `demo_view`, son giriş | 1.3, 1.4, 2.1, 5.1 |
 | `session`, `account`, `verification` | Better Auth'un kendi tabloları | 1.3 |
-| `club` | ad, `is_demo` | 2.1 |
+| `club` | ad, varsayılan afiş (`poster_shape`, `poster_color`; seçilmezse `duz` ve `mavi`), `is_demo` | 2.1 |
 | `club_member` | `club_id`, `user_id`; ikisi birlikte tekil | 2.1 |
-| `event` | `club_id`, `created_by`, bilgiler, `status`, `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
+| `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
 | `ticket` | `event_id`, `user_id`, `holder_name`, `status` (geçerli, kullanıldı, iptal), `qr_token` (tekil), `short_code` (tekil), kayıt anındaki yer ve saatler, `used_at`, `used_by` | 3.1, 3.2, 4.1 |
 | `app_setting` | demo açık/kapalı | 5.1 |
 | `demo_rate_limit` | IP, zaman aralığı, sayı | 5.1 |
@@ -201,6 +231,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Linkli etkinlik normal adresinden açılır | Yalnızca kodlu adres kabul edilir | 2.3b: normal adres ve eski link "bulunamadı" verir |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
+| Şekil ya da renk alanına SVG veya kod yazılır | Yalnızca listedeki anahtarlar kabul edilir | 2.1 ve 2.2: listede olmayan şekil ya da renk reddedilir |
 | Kontenjan aynı anda gelen isteklerle aşılır | Etkinlik satırı kilitlenir | 3.1: eşzamanlı kayıt testi |
 | Bir bilet iki kez kullanılır | Etkinlik ve bilet satırı kilitlenir | 4.1: eşzamanlı okutma testi |
 | QR ekran görüntüsü çalınır | Kod yenileme, tek kullanım, görevlinin ad kontrolü | 3.3: yenilenen eski kod geçersiz |
@@ -283,18 +314,32 @@ Google giriş ayarı yalnızca test kullanıcılarına değil herkese açılır.
 - [x] Sen: yayında giriş ve çıkış yapar, gizlilik sayfasını okursun.
 
 #### 1.4 Ad onayı ve profil
-- [ ] Test: ad onaylanmadan devam edilemez; boş ve çok uzun ad reddedilir.
-- [ ] Test: ad onayı araya girince dönüş adresi korunur.
-- [ ] Sen: adını onaylar, profilden değiştirirsin.
+- [x] Test: ad onaylanmadan devam edilemez; boş ve çok uzun ad reddedilir.
+- [x] Test: ad onayı araya girince dönüş adresi korunur.
+- [x] Sen: adını onaylar, profilden değiştirirsin.
+
+#### 1.5 Tasarım
+[Tasarım](#tasarım) bölümündeki görünüm mevcut sayfalara uygulanır: ana sayfa, giriş, ad onayı, profil, gizlilik. Sayfaların çalışma şekli değişmez, ana sayfada sahte etkinlik olmaz. Bütün şekilleri ve renkleri gösteren `/tasarim` sayfası eklenir. Tablo oluşturulmaz, shadcn/ui kurulmaz.
+
+- [ ] Test: bütün şekil ve renk birleşimleri hatasız çizilir.
+- [ ] Test: listede olmayan şekil ve renk anahtarı reddedilir.
+- [ ] Test: afişte yazı şeklin üstüne binmez; aynı renkte arka arkaya gelen afişlerin arasında 4px boşluk vardır.
+- [ ] Test: dokunulan her şey en az 44px'tir.
+- [ ] Test: `/tasarim` sayfası `noindex` taşır ve hiçbir sayfada linki yoktur.
+- [ ] Kanıt: değişen sayfaların telefon ve bilgisayar boyunda ekran görüntüleri.
+- [ ] Sen: siteyi ve `/tasarim` sayfasını telefonda ve bilgisayarda açarsın.
 
 ### Aşama 2: Kulüp ve etkinlik
 
 #### 2.1 Yönetici, kulüp, yetkili
 > Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
 
+shadcn/ui burada kurulur ve [Tasarım](#tasarım) bölümüne uydurulur.
+
 - [ ] Test: yönetici olmayan yönetici sayfasını açamaz ve işlemlerini çağıramaz.
 - [ ] Test: istekle gönderilen `is_admin` yok sayılır.
 - [ ] Test: giriş yapmamış kişinin e-postası atanamaz; kaldırılan yetki hemen geçersiz olur.
+- [ ] Test: listede olmayan şekil ya da renk reddedilir; seçilmezse kulüp düz mavi olur.
 - [ ] Sen: komutla yönetici olur, kulüp ekler, yetkili atar ve kaldırırsın.
 
 Yönetici komutu yayında çalıştırılırken veritabanı bağlantısını terminalde gizli girişle ister. Bağlantıyı proje sahibi yapıştırır, değer dosyaya ya da komut geçmişine yazılmaz.
@@ -303,6 +348,7 @@ Yönetici komutu yayında çalıştırılırken veritabanı bağlantısını ter
 - [ ] Test: ziyaretçi, öğrenci ve başka kulübün yetkilisi taslağı açamaz ve değiştiremez.
 - [ ] Test: bitişi başlangıçtan önce olan ve kontenjanı 1'den küçük etkinlik reddedilir.
 - [ ] Test: açıklamadaki HTML ve link düz yazı olarak görünür; uzunluk sınırı çalışır.
+- [ ] Test: etkinlik kulübün afişiyle başlar; listede olmayan şekil ya da renk reddedilir.
 - [ ] Sen: taslak oluşturur, düzenler ve silersin.
 
 #### 2.3 Yayınlama, liste, iptal

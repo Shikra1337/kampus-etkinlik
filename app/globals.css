@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@theme inline {
+  --color-yazi: #111111;
+  --font-sans: var(--font-onest);
+  --font-baslik: var(--font-unbounded);
+}
+
+@layer base {
+  body {
+    background: #ffffff;
+    color: var(--color-yazi);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-yazi);
+    outline-offset: 3px;
+  }
+}
