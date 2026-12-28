@@ -1,9 +1,9 @@
 // Etkinliklerin veritabanı işlemleri. Her biri kişinin yetkisini kendi içinde kontrol eder.
 // Etkinliğin kulübü çağırandan alınmaz, veritabanındaki etkinlikten okunur.
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gt, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "../db/index.ts";
-import { club, clubMember, event } from "../db/schema.ts";
+import { club, clubMember, event, user } from "../db/schema.ts";
 import { KULUP, kulupYetkilisiMi, yetkiliKulubu } from "../kulup/islemler.ts";
 import { asamaBul, iptalEdilebilir, linkYenilenebilir, type Asama, type EtkinlikBilgisi } from "./kurallar.ts";
 import { haftaninSonu } from "./zaman.ts";
@@ -41,7 +41,12 @@ const ETKINLIK = {
 type Kayit = { durum: "taslak" | "yayinda" | "iptal"; baslangic: Date; bitis: Date };
 const asamali = <T extends Kayit>(etkinlik: T, simdi = new Date()) => ({ ...etkinlik, asama: asamaBul(etkinlik, simdi) });
 
+/** Adresler herkese açık. Kimlik olamayacak bir yazı veritabanına hiç sorulmaz. */
+const kimlikMi = (yazi: string) => /^[\da-f-]{36}$/.test(yazi);
+
 const YETKILI = isNotNull(clubMember.userId);
+/** Yöneticinin kaldırdığı etkinlik, kulübün yetkilisine de olmayan etkinlik gibi davranır. */
+const KALDIRILMAMIS = isNull(event.removedAt);
 
 async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
   const [etkinlik] = await getDb()
@@ -55,7 +60,7 @@ async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
     .leftJoin(clubMember, and(eq(clubMember.clubId, event.clubId), eq(clubMember.userId, kisiId ?? "")))
-    .where(kosul);
+    .where(and(kosul, KALDIRILMAMIS));
   return etkinlik ? asamali(etkinlik) : null;
 }
 
@@ -64,8 +69,7 @@ async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
  * kalanını ziyaretçi dahil herkes. Etkinlik yoksa da kişi göremiyorsa da null döner, ikisi ayırt edilemez.
  */
 export async function etkinligiGetir(etkinlikId: string, kisiId: string | null) {
-  // Adres herkese açık. Kimlik olamayacak bir yazı veritabanına hiç sorulmaz.
-  if (!/^[\da-f-]{36}$/.test(etkinlikId)) return null;
+  if (!kimlikMi(etkinlikId)) return null;
   const herkese = and(ne(event.status, "taslak"), eq(event.visibility, "acik"));
   return gorulebilen(and(eq(event.id, etkinlikId), or(herkese, YETKILI)), kisiId);
 }
@@ -85,7 +89,7 @@ export async function yayindakileriGetir(simdi = new Date()) {
     .select({ ...ETKINLIK, kulup: KULUP })
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
-    .where(and(eq(event.status, "yayinda"), eq(event.visibility, "acik"), gt(event.endsAt, simdi)))
+    .where(and(eq(event.status, "yayinda"), eq(event.visibility, "acik"), gt(event.endsAt, simdi), KALDIRILMAMIS))
     .orderBy(asc(event.startsAt), asc(event.id));
   const sinir = haftaninSonu(simdi);
   return {
@@ -94,22 +98,56 @@ export async function yayindakileriGetir(simdi = new Date()) {
   };
 }
 
-/** Kulübün bütün etkinlikleri, üç grupta. Kişi yetkili değilse gruplar boştur. */
+/** Kulübün bütün etkinlikleri, dört grupta. Kişi yetkili değilse gruplar boştur. */
 export async function kulubunEtkinlikleri(kulupId: string, kisiId: string) {
   const satirlar = await getDb()
-    .select(ETKINLIK)
+    .select({ ...ETKINLIK, kaldirildi: sql<boolean>`${event.removedAt} is not null` })
     .from(event)
     .innerJoin(clubMember, eq(clubMember.clubId, event.clubId))
     .where(and(eq(event.clubId, kulupId), eq(clubMember.userId, kisiId)))
     .orderBy(asc(event.startsAt), asc(event.id));
   const simdi = new Date();
   const etkinlikler = satirlar.map((satir) => asamali(satir, simdi));
+  const duranlar = etkinlikler.filter((e) => !e.kaldirildi);
   return {
-    taslaklar: etkinlikler.filter((e) => e.asama === "taslak"),
-    yayindakiler: etkinlikler.filter((e) => iptalEdilebilir(e.asama)),
-    // En son olan en üstte.
-    gecmis: etkinlikler.filter((e) => e.asama === "bitti" || e.asama === "iptal").reverse(),
+    taslaklar: duranlar.filter((e) => e.asama === "taslak"),
+    ...yayinlanmisGruplari(duranlar),
+    kaldirilanlar: etkinlikler.filter((e) => e.kaldirildi).reverse(),
   };
+}
+
+const yayinlanmisGruplari = <T extends { asama: Asama }>(etkinlikler: T[]) => ({
+  yayindakiler: etkinlikler.filter((e) => iptalEdilebilir(e.asama)),
+  // En son olan en üstte.
+  gecmis: etkinlikler.filter((e) => e.asama === "bitti" || e.asama === "iptal").reverse(),
+});
+
+const yoneticiMi = (kisiId: string) => and(eq(user.id, kisiId), eq(user.isAdmin, true));
+
+/**
+ * Yöneticinin kaldırabileceği etkinlikler: her kulüpten, linkli olanlar dahil, taslaklar hariç.
+ * Kişi yönetici değilse sonuç boştur. Linkin kodu hiç okunmaz, yöneticinin sayfasına ulaşamaz.
+ */
+const yoneticiyeGorunen = (yoneticiId: string, kosul?: SQL) =>
+  getDb()
+    .select({ ...ETKINLIK, kulup: KULUP })
+    .from(event)
+    .innerJoin(club, eq(club.id, event.clubId))
+    .innerJoin(user, yoneticiMi(yoneticiId))
+    .where(and(ne(event.status, "taslak"), KALDIRILMAMIS, kosul))
+    .orderBy(asc(event.startsAt), asc(event.id));
+
+export async function yayinlanmislariGetir(yoneticiId: string) {
+  const satirlar = await yoneticiyeGorunen(yoneticiId);
+  const simdi = new Date();
+  return yayinlanmisGruplari(satirlar.map((satir) => asamali(satir, simdi)));
+}
+
+/** Etkinlik yoksa, taslaksa ya da kaldırıldıysa null döner, hangisi olduğu anlaşılmaz. */
+export async function yayinlanmisiGetir(etkinlikId: string, yoneticiId: string) {
+  if (!kimlikMi(etkinlikId)) return null;
+  const [etkinlik] = await yoneticiyeGorunen(yoneticiId, eq(event.id, etkinlikId));
+  return etkinlik ? asamali(etkinlik) : null;
 }
 
 /** Yeni taslağın kimliğini verir. Kişi kulübün yetkilisi değilse null döner. */
@@ -132,20 +170,23 @@ export async function taslakEkle(kulupId: string, kisiId: string, bilgi: Etkinli
 }
 
 type Islem = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+type Satir = typeof event.$inferSelect;
 
 /**
  * SPEC.md, "Aynı anda gelen istekler": önce etkinlik satırı kilitlenir, kurallar kilitten sonra kontrol edilir.
  * Kilit beklenirken etkinlik başlamış ya da bitmiş olabilir, bu yüzden `simdi` de kilitten sonra okunur.
- * Etkinlik yoksa da kişi kulübünün yetkilisi değilse de `yap` çalışmaz ve "yok" döner.
+ * Etkinlik yoksa, kaldırıldıysa ya da kişi yetkili değilse `yap` çalışmaz ve "yok" döner.
+ * Yetkili, aksi söylenmedikçe etkinliğin kulübünün yetkilisidir.
  */
 function etkinligiKilitle<T>(
   etkinlikId: string,
   kisiId: string,
-  yap: (tx: Islem, etkinlik: typeof event.$inferSelect, asama: Asama, simdi: Date) => Promise<T>,
+  yap: (tx: Islem, etkinlik: Satir, asama: Asama, simdi: Date) => Promise<T>,
+  yetkiliMi = (tx: Islem, etkinlik: Satir) => kulupYetkilisiMi(etkinlik.clubId, kisiId, tx),
 ): Promise<T | "yok"> {
   return getDb().transaction(async (tx) => {
     const [etkinlik] = await tx.select().from(event).where(eq(event.id, etkinlikId)).for("update");
-    if (!etkinlik || !(await kulupYetkilisiMi(etkinlik.clubId, kisiId, tx))) return "yok";
+    if (!etkinlik || etkinlik.removedAt || !(await yetkiliMi(tx, etkinlik))) return "yok";
     const simdi = new Date();
     const { status: durum, startsAt: baslangic, endsAt: bitis } = etkinlik;
     return yap(tx, etkinlik, asamaBul({ durum, baslangic, bitis }, simdi), simdi);
@@ -210,4 +251,21 @@ export async function taslakSil(etkinlikId: string, kisiId: string) {
     await tx.delete(event).where(eq(event.id, etkinlik.id));
     return "tamam";
   });
+}
+
+/**
+ * Yönetici etkinliği yayından kaldırır. Geri alan bir işlem yoktur. Taslakta da "yok" döner.
+ * Bilerek sürüme bakmaz: kaldırma beklerken kaydedilen bir düzenleme onu durduramaz.
+ */
+export async function etkinlikKaldir(etkinlikId: string, yoneticiId: string) {
+  return etkinligiKilitle(
+    etkinlikId,
+    yoneticiId,
+    async (tx, etkinlik, asama, simdi) => {
+      if (asama === "taslak") return "yok";
+      await yaz(tx, etkinlik.id, { removedAt: simdi, removedBy: yoneticiId });
+      return "tamam";
+    },
+    async (tx) => (await tx.$count(user, yoneticiMi(yoneticiId))) > 0,
+  );
 }

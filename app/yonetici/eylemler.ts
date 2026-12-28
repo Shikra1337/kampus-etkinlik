@@ -3,6 +3,7 @@
 // Buradaki her işlem dışarıdan doğrudan çağrılabilir, bu yüzden ilk satırı yoneticiGerekli()'dir.
 import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
+import { etkinlikKaldir as kaldir } from "../../etkinlik/islemler.ts";
 import { epostaDuzelt } from "../../giris/eposta.ts";
 import { yoneticiGerekli } from "../../giris/oturum.ts";
 import * as islemler from "../../kulup/islemler.ts";
@@ -63,4 +64,13 @@ export async function yetkiKaldir(kulupId: string, kisiId: string): Promise<void
   await yoneticiGerekli();
   await islemler.yetkiKaldir(kulupId, kisiId);
   refresh();
+}
+
+/** Kilitten sonra yöneticilik bir kez daha kontrol edilir (etkinlik/islemler.ts). */
+export async function etkinlikKaldir(id: string): Promise<void> {
+  const { id: yoneticiId } = await yoneticiGerekli();
+  if ((await kaldir(id, yoneticiId)) === "yok") notFound();
+  refresh();
+  // Etkinliğin sayfası artık açılmaz, geri tuşu da oraya dönmesin.
+  redirect("/yonetici", "replace");
 }

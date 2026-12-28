@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { event } from "../../db/schema.ts";
 import { bulunamadi, dugme, kulupAc, kutu, link, taslakAc, taslakBul, yetkiyiKaldir } from "./etkinlik.ts";
-import { istegiYakala, yanitinIcerigi, yenidenGonder } from "./istek.ts";
+import { istegiYakala, sayfaIste, yanitinIcerigi, yenidenGonder } from "./istek.ts";
 import { test } from "./oturum.ts";
 
 // Ana sayfayı bütün testler paylaşır, bu yüzden her test yalnızca kendi etkinliğinin adına bakar.
@@ -125,7 +125,7 @@ test("taslak; sayfada, sekme başlığında ve link önizlemesinde olmayan adres
     "site içi geçiş": { rsc: "1" },
   };
   async function yanit(id: string, basliklar: Record<string, string>, cookie: string) {
-    const y = await request.get(`/etkinlik/${id}`, { headers: { ...basliklar, cookie } });
+    const y = await sayfaIste(request, `/etkinlik/${id}`, basliklar, cookie);
     const govde = await y.text();
     const icerik = { kod: y.status(), basliklar: Object.keys(y.headers()).toSorted(), ...yanitinIcerigi(govde, id) };
     return { govde, icerik };

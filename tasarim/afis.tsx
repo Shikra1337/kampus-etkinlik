@@ -135,3 +135,24 @@ export function AfisListesi({
     </ul>
   );
 }
+
+/** Başlığı ve isteğe bağlı açıklaması olan afiş grubu. */
+export function AfisBolumu({
+  ad,
+  afisler,
+  children,
+}: {
+  ad: string;
+  afisler: (AfisBilgisi & { anahtar: string })[];
+  children?: ReactNode;
+}) {
+  return (
+    <section aria-label={ad} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2 px-5 md:px-0">
+        <h2 className="font-baslik text-xl font-bold">{ad}</h2>
+        {children && <p>{children}</p>}
+      </div>
+      <AfisListesi ilkBuyuk={false} afisler={afisler} />
+    </section>
+  );
+}
