@@ -113,6 +113,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 - Yer varsa bilet hemen verilir. Kulüp onayı ya da etkinlik şifresi yoktur.
 - Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olur. Yetkili kendi etkinliğine kaydolabilir.
 - "Kaydol" düğmesinin yanında "Bilet şu adla kesilecek: …" yazar.
+- Bilet yalnızca ekranda yazan ad, kişinin onaylı adıyla aynıysa kesilir. Farklıysa ya da ad hiç gelmediyse kesilmez: sayfa yenilenir, yeni ad ve "Adın değişmiş, kontrol edip yeniden Kaydol'a bas" görünür. İstekle gelen ad yalnızca karşılaştırılır, bilete hep veritabanındaki onaylı ad yazılır.
 - Kayıt ve iptal etkinlik başlayana kadar yapılır. İptal edilen yer açılır, yeniden kaydolan yeni bilet alır. Kullanılmış bilet iptal edilemez.
 - **QR** yalnızca rastgele bir token taşır, kişisel bilgi içermez.
 - **Kısa kod** rastgele 8 karakterdir, `0/O` ve `1/I/L` gibi karışan karakterleri içermez.
@@ -575,6 +576,7 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 - [ ] Test: linkli etkinliğe eski kodla ya da yalnızca kimlikle istekle de kaydolunamaz.
 - [ ] Test: kontenjan kayıtlı sayının altına düşürülemez; kayıt, açık düzenleme formunu bozmaz.
 - [ ] Test: bilet kayıt anındaki adı, yeri ve saatleri saklar.
+- [ ] Test: ad başka sekmede değişince eski sekmeden bilet kesilmez, ikinci basışta yeni adla kesilir; istekle uydurma ad gönderilince ya da ad hiç gelmeyince bilet kesilmez.
 - [ ] Test: giriş ve ad onayından sonra aynı etkinliğe dönülür; linkin kodu Google'a gitmez.
 - [ ] Test: kaydolan kişi biletteki adını görür; liste kalan yerleri tek sorguyla sayar.
 - [ ] Test: yetkiliye giden yanıtlarda kayıtlı sayısı vardır, kaydolanların adı ve e-postası yoktur.

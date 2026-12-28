@@ -230,6 +230,23 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
     expect(await etkinligiGetir(once.id, kisi.id)).toMatchObject({ yer: "Amfi 2", biletAdi: kisi.ad, kayitli: 1 });
   });
 
+  test("ekranda görünen ad onaylı addan farklıysa ya da hiç gelmediyse bilet kesilmez", async () => {
+    const [kisi] = await t.kisilerAc(1);
+    const { id } = await etkinlikAc();
+    const adiyla = (ad: unknown) => kaydol({ id }, { id: kisi.id, ad } as Parameters<typeof kaydol>[1]);
+    for (const ad of ["Uydurma Ad", "", undefined, null, [kisi.ad], `${kisi.ad} `]) {
+      expect(await adiyla(ad), String(ad)).toBe("ad");
+    }
+    // Kişi adını değiştirdi, açık sayfasında hâlâ eskisi yazıyor.
+    await t.db.update(user).set({ confirmedName: "Yeni Ad" }).where(eq(user.id, kisi.id));
+    expect(await adiyla(kisi.ad)).toBe("ad");
+    expect(await biletler(id)).toEqual([]);
+    expect(await adiyla("Yeni Ad")).toBe("tamam");
+    expect(await biletler(id)).toMatchObject([{ userId: kisi.id, holderName: "Yeni Ad" }]);
+    // Zaten kayıtlı kişiye adının değiştiği söylenmez, kaydını görür.
+    expect(await adiyla(kisi.ad)).toBe("kayitli");
+  });
+
   test("taslak, iptal edilmiş, kaldırılmış, başlamış, bitmiş, dolu ya da olmayan etkinliğe kaydolunamaz", async () => {
     // Yetkili kendi kulübünün taslağını görür ama ona da kaydolamaz.
     const kisiler = [...(await t.kisilerAc(1)), yetkili];
@@ -312,6 +329,7 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
   test("kişi yalnızca kendi biletini görür; yetkiliye giden bilgide kayıtlı sayısı vardır, ad yoktur", async () => {
     const [kisi, baskasi] = await t.kisilerAc(2);
     const { id } = await etkinlikAc({ capacity: 7 });
+    await t.db.update(user).set({ confirmedName: "Gizli Katılımcı" }).where(eq(user.id, kisi.id));
     expect(await kaydol({ id }, { id: kisi.id, ad: "Gizli Katılımcı" })).toBe("tamam");
     await biletYaz(id, { status: "iptal", holderName: "Gizli İptal" });
     expect(await etkinligiGetir(id, kisi.id)).toMatchObject({ biletAdi: "Gizli Katılımcı" });

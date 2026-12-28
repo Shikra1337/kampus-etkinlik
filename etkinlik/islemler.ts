@@ -311,6 +311,8 @@ export async function etkinlikKaldir(etkinlikId: string, yoneticiId: string) {
 
 /**
  * Kişiye bilet verir. Biletteki ad, yer ve saatler kayıt anındaki halleridir.
+ * `kisi.ad` ekranda gördüğü addır, istekten gelir. Yalnızca karşılaştırılır: bilete hep veritabanındaki onaylı ad
+ * yazılır. İkisi farklıysa bilet kesilmez, "ad" döner.
  * Linkli etkinlikte kimlik yetmez, şu an geçerli olan kod gerekir. Link kilit beklenirken yenilendiyse
  * PostgreSQL koşula güncel satırla yeniden bakar ve etkinliği bulmaz.
  * Etkinlik satırı değişmez, sürümü de artmaz: yoksa her kayıt, yetkilinin açık düzenleme formunu geçersiz kılardı.
@@ -327,10 +329,12 @@ export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: stri
       const yerTutanlar = yerTutan(etkinlik.id);
       if ((await tx.$count(ticket, and(yerTutanlar, eq(ticket.userId, kisi.id)))) > 0) return "kayitli";
       if ((await tx.$count(ticket, yerTutanlar)) >= etkinlik.capacity) return "dolu";
+      const [hesap] = await tx.select({ ad: user.confirmedName }).from(user).where(eq(user.id, kisi.id));
+      if (!hesap?.ad || hesap.ad !== kisi.ad) return "ad";
       await tx.insert(ticket).values({
         eventId: etkinlik.id,
         userId: kisi.id,
-        holderName: kisi.ad,
+        holderName: hesap.ad,
         place: etkinlik.place,
         startsAt: etkinlik.startsAt,
         endsAt: etkinlik.endsAt,

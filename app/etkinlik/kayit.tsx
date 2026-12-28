@@ -38,7 +38,7 @@ async function Icerik({ etkinlik, adres }: { etkinlik: Etkinlik; adres: Etkinlik
   const kisi = await oturumdakiKisi();
   if (kisi?.ad) {
     return (
-      <KaydolDugmesi eylem={kaydol.bind(null, adres)}>
+      <KaydolDugmesi eylem={kaydol.bind(null, adres, kisi.ad)}>
         Bilet şu adla kesilecek: <strong>{kisi.ad}</strong>
       </KaydolDugmesi>
     );

@@ -144,6 +144,50 @@ test("linkli etkinliğe istekle de yalnızca geçerli kodla kaydolunur, girişsi
   expect(await biletler(t, id)).toMatchObject([{ userId: kisi.id, holderName: "Kaydolan" }]);
 });
 
+test("ad başka sekmede değişince eski sekmeden bilet kesilmez, ikinci basışta yeni adla kesilir", async ({ page, context, t }) => {
+  const kisi = await t.oturumAc("Eski Ad");
+  const kulup = await kulupAc(t, "Ad Değişen", []);
+  const { id } = await yayinla(t, kulup.id, "Adla Kayıt");
+  await context.addCookies(kisi.cerezler);
+  await page.goto(`/etkinlik/${id}`);
+  await expect(kayitKutusu(page)).toContainText("Bilet şu adla kesilecek: Eski Ad");
+
+  const profil = await context.newPage();
+  await profil.goto("/profil");
+  await profil.getByRole("textbox", { name: "Ad soyad" }).fill("Yeni Ad");
+  await dugme(profil, "Kaydet").click();
+  await expect(profil.getByText("Adın kaydedildi.")).toBeVisible();
+  await profil.close();
+
+  await dugme(page, "Kaydol").click();
+  await expect(kayitKutusu(page)).toContainText("Adın değişmiş, kontrol edip yeniden Kaydol'a bas");
+  await expect(kayitKutusu(page)).toContainText("Bilet şu adla kesilecek: Yeni Ad");
+  expect(await biletler(t, id)).toEqual([]);
+
+  await dugme(page, "Kaydol").click();
+  await expect(kayitKutusu(page)).toContainText("Biletteki adın: Yeni Ad");
+  await expect(kayitKutusu(page)).not.toContainText("Adın değişmiş");
+  expect(await biletler(t, id)).toMatchObject([{ userId: kisi.id, holderName: "Yeni Ad" }]);
+});
+
+test("istekle uydurma ad gönderilince ya da ad hiç gelmeyince bilet kesilmez", async ({ page, context, request, t }) => {
+  const kisi = await t.oturumAc("Gerçek Ad");
+  const kulup = await kulupAc(t, "Uydurma", []);
+  const { id } = await yayinla(t, kulup.id, "Uydurma Adla Kayıt");
+  await context.addCookies(kisi.cerezler);
+  await page.goto(`/etkinlik/${id}`);
+  const istek = await istegiYakala(page, () => dugme(page, "Kaydol").click());
+  const gonder = (...ad: unknown[]) => yenidenGonder(request, istek, kisi.cerezler, () => JSON.stringify([{ id }, ...ad]));
+
+  for (const ad of [["Uydurma Ad"], [""], [null], []]) {
+    expect((await gonder(...ad)).status()).toBe(200);
+    expect(await biletler(t, id), JSON.stringify(ad)).toEqual([]);
+  }
+  // Aynı istek kişinin kendi adıyla kaydeder, yani yukarıdaki ret bozuk bir istekten değildir.
+  expect((await gonder("Gerçek Ad")).status()).toBe(200);
+  expect(await biletler(t, id)).toMatchObject([{ userId: kisi.id, holderName: "Gerçek Ad" }]);
+});
+
 test("sayfa açıkken oturum biterse giriş istenir; bağlantı koparsa nedeni yazar; etkinlik kaldırılırsa bulunamaz", async ({
   page,
   context,
