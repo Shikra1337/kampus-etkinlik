@@ -64,8 +64,9 @@ for (const tur of ["acik", "linkle"] as const) {
     await expect(kayitKutusu(page)).toContainText("Biletteki adın: Zeynep Kaya");
     await expect(page).toHaveURL(yol);
     await expect(page.getByText("49 yer kaldı", { exact: true }).filter({ visible: true })).toBeVisible();
-    // Bilet sayfası 3.2'de gelir: kaydolan kişiye çalışmayan düğme ya da link gösterilmez.
-    await expect(kayitKutusu(page).locator("a, button")).toHaveCount(0);
+    const [{ id: biletId }] = await biletler(t, etkinlik.id);
+    await expect(kayitKutusu(page).locator("a, button")).toHaveCount(1);
+    await expect(link(page, "Bileti aç")).toHaveAttribute("href", `/bilet/${biletId}`);
     await page.reload();
     await expect(kayitKutusu(page)).toContainText("Biletteki adın: Zeynep Kaya");
     expect(await biletler(t, etkinlik.id)).toMatchObject([{ userId: kisi.id, holderName: "Zeynep Kaya", status: "gecerli" }]);

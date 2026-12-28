@@ -164,6 +164,14 @@ export const ticket = pgTable(
     place: text("place").notNull(),
     startsAt: zaman("starts_at").notNull(),
     endsAt: zaman("ends_at").notNull(),
+    // QR'da yalnızca token yazar. Kısa kod, QR okunamazsa elle girilir. İkisi de yalnızca bilet sahibine gösterilir.
+    // Uygulama ikisini de kendisi üretir (bilet/kodlar.ts). Varsayılanlar, migration sırasında hâlâ açık olan ve bu
+    // alanları bilmeyen eski sürüm içindir. Fonksiyon drizzle/0008_qr_bilet.sql içindedir.
+    qrToken: text("qr_token")
+      .notNull()
+      .unique()
+      .default(sql`encode(substr(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())), 1, 20), 'hex')`),
+    shortCode: text("short_code").notNull().unique().default(sql`ticket_new_short_code()`),
   },
   (tablo) => [
     // Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olur. Etkinliğin biletleri de bununla sayılır.

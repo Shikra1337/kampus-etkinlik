@@ -225,6 +225,8 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
         place: BILGI.yer,
         startsAt: BILGI.baslangic,
         endsAt: BILGI.bitis,
+        qrToken: expect.any(String),
+        shortCode: expect.any(String),
       },
     ]);
     expect(await etkinligiGetir(once.id, kisi.id)).toMatchObject({ yer: "Amfi 2", biletAdi: kisi.ad, kayitli: 1 });

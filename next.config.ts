@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
       ],
     })),
     {
+      // Bilet yalnızca sahibine açılır, adresi yine de başka siteye iletilmez ve arama motoruna girmez.
+      source: "/bilet/:id*",
+      headers: [
+        { key: "Referrer-Policy", value: "same-origin" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    },
+    {
       // Linkli etkinliğin adresi gizlidir: arama motoruna girmez, geçilen siteye iletilmez.
       source: "/link/:kod*",
       headers: [

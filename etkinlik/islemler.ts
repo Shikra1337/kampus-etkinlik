@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { yeniKisaKod, yeniToken } from "../bilet/kodlar.ts";
 import { getDb } from "../db/index.ts";
 import { club, clubMember, event, ticket, user } from "../db/schema.ts";
 import { KULUP, kulupYetkilisiMi, yetkiliKulubu } from "../kulup/islemler.ts";
@@ -60,7 +61,7 @@ type Kayit = { durum: "taslak" | "yayinda" | "iptal"; baslangic: Date; bitis: Da
 const asamali = <T extends Kayit>(etkinlik: T, simdi = new Date()) => ({ ...etkinlik, asama: asamaBul(etkinlik, simdi) });
 
 /** Adresler herkese açık. Kimlik olamayacak bir yazı veritabanına hiç sorulmaz. */
-const kimlikMi = (yazi: string) => /^[\da-f-]{36}$/.test(yazi);
+export const kimlikMi = (yazi: string) => /^[\da-f-]{36}$/.test(yazi);
 const kodMu = (yazi: string) => /^[\da-f]{40}$/.test(yazi);
 
 const YETKILI = isNotNull(clubMember.userId);
@@ -75,7 +76,8 @@ async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
       yetkili: sql<boolean>`${YETKILI}`,
       // Kod yetkili olmayan kişinin sayfasına hiç ulaşmaz.
       linkKodu: sql<string | null>`case when ${YETKILI} and ${event.visibility} = 'linkle' then ${event.linkCode} end`,
-      // Yalnızca kişinin kendi biletindeki ad. Kaydolmadıysa null'dır.
+      // Yalnızca kişinin kendi bileti. Kaydolmadıysa ikisi de null'dır.
+      biletId: kendiBileti.id,
       biletAdi: kendiBileti.holderName,
     })
     .from(event)
@@ -317,8 +319,9 @@ export async function etkinlikKaldir(etkinlikId: string, yoneticiId: string) {
  * PostgreSQL koşula güncel satırla yeniden bakar ve etkinliği bulmaz.
  * Etkinlik satırı değişmez, sürümü de artmaz: yoksa her kayıt, yetkilinin açık düzenleme formunu geçersiz kılardı.
  * Kayıt kapandıysa etkinliğin aşamasını, kişi zaten kayıtlıysa "kayitli", yer yoksa "dolu" döner.
+ * `kisaKodUret` yalnızca testte verilir: çakışma tesadüfen denk getirilemez.
  */
-export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: string }) {
+export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: string }, kisaKodUret = yeniKisaKod) {
   const linkten = "kod" in adres;
   if (linkten ? !kodMu(adres.kod) : !kimlikMi(adres.id)) return "yok";
   return kilitle(
@@ -331,15 +334,25 @@ export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: stri
       if ((await tx.$count(ticket, yerTutanlar)) >= etkinlik.capacity) return "dolu";
       const [hesap] = await tx.select({ ad: user.confirmedName }).from(user).where(eq(user.id, kisi.id));
       if (!hesap?.ad || hesap.ad !== kisi.ad) return "ad";
-      await tx.insert(ticket).values({
+      const bilet = {
         eventId: etkinlik.id,
         userId: kisi.id,
         holderName: hesap.ad,
         place: etkinlik.place,
         startsAt: etkinlik.startsAt,
         endsAt: etkinlik.endsAt,
-      });
-      return "tamam";
+        qrToken: yeniToken(),
+      };
+      // Kısa kod başka bir bilette varsa satır yazılmaz ama hata da çıkmaz, yeni kod denenir.
+      for (let deneme = 0; deneme < 10; deneme++) {
+        const yazilan = await tx
+          .insert(ticket)
+          .values({ ...bilet, shortCode: kisaKodUret() })
+          .onConflictDoNothing({ target: ticket.shortCode })
+          .returning({ id: ticket.id });
+        if (yazilan.length > 0) return "tamam";
+      }
+      throw new Error("Kullanılmayan kısa kod bulunamadı.");
     },
   );
 }

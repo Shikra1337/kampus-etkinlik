@@ -57,6 +57,13 @@
       "when": 1798419716469,
       "tag": "0007_bilet",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798485994773,
+      "tag": "0008_qr_bilet",
+      "breakpoints": true
     }
   ]
 }

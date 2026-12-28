@@ -7,7 +7,7 @@ import { Button } from "../../tasarim/ui/button.tsx";
 import { kaydol } from "./eylemler.ts";
 import { KaydolDugmesi } from "./kaydol-dugmesi.tsx";
 
-type Etkinlik = { asama: Asama; kontenjan: number; kayitli: number; biletAdi: string | null };
+type Etkinlik = { asama: Asama; kontenjan: number; kayitli: number; biletId: string | null; biletAdi: string | null };
 
 /**
  * Kişinin bu etkinlikteki kaydı, yoksa "Kaydol" düğmesi. `adres` kişinin bulunduğu sayfadır: girişten sonra oraya
@@ -24,11 +24,14 @@ export async function Kayit({ etkinlik, adres }: { etkinlik: Etkinlik; adres: Et
 }
 
 async function Icerik({ etkinlik, adres }: { etkinlik: Etkinlik; adres: EtkinlikAdresi }) {
-  if (etkinlik.biletAdi !== null) {
+  if (etkinlik.biletId !== null) {
     return (
-      <div className={BASARI_KUTUSU}>
+      <div className={`${BASARI_KUTUSU} flex flex-col items-start`}>
         <p className="font-medium">Bu etkinliğe kaydoldun.</p>
         <p className="wrap-anywhere">Biletteki adın: {etkinlik.biletAdi}</p>
+        <Button asChild className="mt-3">
+          <Link href={`/bilet/${etkinlik.biletId}`}>Bileti aç</Link>
+        </Button>
       </div>
     );
   }
