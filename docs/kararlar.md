@@ -60,6 +60,15 @@ Silinseydi öğrencinin bileti açıklama olmadan kaybolurdu.
 **Yayından kaldırma, iptalden farklıdır.**
 İptal edilen etkinliğin bilgisi görünmeye devam eder. Uygunsuz içerikte ise başlığın bile görünmemesi gerekir.
 
+**Kaldırılan etkinlik kulübün yetkilisine de açılmaz.**
+Yetkili kulüp sayfasında adını ve "Yönetici tarafından kaldırıldı" yazısını görür, ne olduğunu anlaması için bu yeter. Tek kural "kaldırılan hiç kimseye açılmaz" olunca unutulan bir adresten sızma riski de azalır.
+
+**Kaldırma sürüm numarasına bakmaz (iptal ve yayınlama bakar).**
+Baksaydı yetkili, etkinliği durmadan kaydederek kaldırılmasını engelleyebilirdi. Bedeli: yönetici, son anda değişen hali görmeden kaldırmış olabilir.
+
+**Yönetici taslakları ve linkli etkinliğin kodunu görmez.**
+Taslağı zaten yalnızca kulüp görür, kaldırılacak bir şey yoktur. Kaldırmak için koda da gerek yoktur, gösterilmeyen kod yanlışlıkla paylaşılamaz.
+
 ## Kontenjan ve bilet
 
 **Yarışlar veritabanı kilidiyle çözülür (yalnızca uygulama kodunda kontrol edilmez).**

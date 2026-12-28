@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { event } from "../../db/schema.ts";
 import { bulunamadi, doldur, dugme, kulupAc, link, taslakAc, taslakAcildi, taslakBul, yetkiyiKaldir, type T } from "./etkinlik.ts";
-import { istegiYakala, yanitinIcerigi, yenidenGonder } from "./istek.ts";
+import { cerez, ISTEMCILER, istegiYakala, sayfaIste, yanitinIcerigi, yenidenGonder } from "./istek.ts";
 import { test } from "./oturum.ts";
 
 const sayfaBasligi = (page: Page, name: string) =>
@@ -21,16 +21,6 @@ async function listedeYok(page: Page, baslik: string) {
   await expect(page.getByText("…", { exact: true })).toHaveCount(0);
   await expect(afis(page, baslik)).toHaveCount(0);
 }
-const cerez = (kisi: { cerezler: { name: string; value: string }[] }) => kisi.cerezler.map((c) => `${c.name}=${c.value}`).join("; ");
-
-const ISTEMCILER: Record<string, Record<string, string>> = {
-  tarayici: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0" },
-  whatsapp: { "user-agent": "WhatsApp/2.23.20.0" },
-  facebook: { "user-agent": "facebookexternalhit/1.1" },
-  twitter: { "user-agent": "Twitterbot/1.0" },
-  google: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
-  "site içi geçiş": { rsc: "1" },
-};
 
 test("formdan linkli etkinlik açılır; herkese açık yapılınca linki yönlendirir, yeniden linkli olunca normal adres kapanır", async ({
   page,
@@ -142,7 +132,7 @@ test("yetkisiz kişi linkli etkinliğin normal adresini ve taslağın linkini ol
   const acik = await linkliAc(t, kulup.id, "Açık Konser", { visibility: "acik" });
 
   async function yanit(yol: string, basliklar: Record<string, string>, cookie: string) {
-    const y = await request.get(yol, { headers: { ...basliklar, cookie } });
+    const y = await sayfaIste(request, yol, basliklar, cookie);
     const govde = await y.text();
     const icerik = { kod: y.status(), basliklar: Object.keys(y.headers()).toSorted(), ...yanitinIcerigi(govde, yol.split("/")[2]) };
     return { govde, icerik, hepsi: govde + JSON.stringify(y.headers()) };

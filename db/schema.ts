@@ -133,6 +133,9 @@ export const event = pgTable(
     // Linkli adresin rastgele kodu (etkinlik/islemler.ts). Yalnızca kulübün yetkilisine gösterilir.
     // Etkinlik herkese açık yapılınca da kalır, dağıtılmış linkler normal sayfaya yönlendirilir.
     linkCode: text("link_code").unique(),
+    // Yönetici kaldırdıysa doludur ve bir daha boşalmaz. Kaldırılan etkinlik hiçbir adreste açılmaz.
+    removedAt: zaman("removed_at"),
+    removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
   },
   (tablo) => [
     index("event_club_id_idx").on(tablo.clubId),

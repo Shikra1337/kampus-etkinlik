@@ -50,6 +50,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 - Herkes öğrenci olarak başlar. Kulüp yetkisi yalnızca o kulüpte geçerlidir, bir kulübün birden fazla yetkilisi olabilir.
 - Yöneticilik yalnızca bilgisayardaki bir komutla verilir ve aynı komutla geri alınır (2.1). E-posta koda yazılmaz, siteden kimse yönetici olamaz.
 - Yönetici sayfası: kulüp ekle, kulübün adını ve afişini düzelt, e-postayla yetkili ata, yetkiyi kaldır. Atanacak kişi önce bir kez giriş yapmış olmalıdır, yapmadıysa sayfa bunu açıkça yazar.
+- Yönetici sayfasında bütün kulüplerin yayınlanmış etkinlikleri de listelenir. Yönetici bilgilerini salt okunur görür ve oradan kaldırır (2.4).
 - Yönetici olmayan kişi (ziyaretçi dahil) yönetici sayfalarında "bulunamadı" görür. Yönetici sayfasının linkini yalnızca yönetici görür.
 - Yetkili, kulüplerine ana sayfada yalnızca kendisinin gördüğü "Kulüplerim" linkinden ulaşır. Birden fazla kulübü olabilir.
 - Aynı adla ikinci kulüp olamaz. Büyük küçük harf, fazla boşluk ve `ı`/`i` farkı sayılmaz.
@@ -62,7 +63,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 | Ziyaretçi | Yayındaki herkese açık etkinlikler, linkini bildiği gerçek etkinlikler, kalan yer sayısı |
 | Öğrenci | Ziyaretçinin gördükleri ve yalnızca kendi biletleri |
 | Kulüp yetkilisi | Kendi kulübünün etkinlikleri, taslakları, katılımcıların adı ve giriş durumu (e-posta yok) |
-| Yönetici | Kulüpler, yetkili atamak için e-postalar, kaldırmak için etkinlikler |
+| Yönetici | Kulüpler, yetkili atamak için e-postalar, kaldırmak için yayınlanmış etkinlikler (taslaklar ve linkli etkinliğin kodu hariç) |
 
 Öğrenci numarası, telefon ve bölüm hiç istenmez.
 
@@ -92,7 +93,10 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 | Başladıktan sonra | Hiçbir bilgi |
 
 - Bitişe kadar iptal edilebilir. "Emin misin?" diye sorulur, geri alınamaz. İptalden sonra bilet okutulmaz, önceki giriş kayıtları silinmez.
-- **Yayından kaldırma:** Yönetici gerçek ya da demo her etkinliği kaldırabilir. Onay ister, geri alınamaz. Etkinlik hiçbir adreste görünmez ve bileti okutulamaz. Bilet sahibi, başlık olmadan "Bu etkinlik yönetici tarafından kaldırıldı" yazısını görür.
+- **Yayından kaldırma:** Yönetici, yayınlanmış gerçek ya da demo her etkinliği kaldırabilir. Onay ister, geri alınamaz. Kimin ne zaman kaldırdığı kaydedilir.
+  - Etkinlik listede, normal adresinde ve linkinde olmayan adresle aynı yanıtı verir ve bileti okutulamaz. Kulübün yetkilisi de açamaz ve üzerinde işlem yapamaz.
+  - Kulüp sayfasında adı ve "Yönetici tarafından kaldırıldı" yazısı kalır.
+  - Bilet sahibi, başlık olmadan "Bu etkinlik yönetici tarafından kaldırıldı" yazısını görür.
 - Yönetici, o kulübün yetkilisi değilse etkinliği düzenleyemez ve biletini okutamaz.
 
 ### Linkli etkinlik
@@ -147,6 +151,7 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, lin
 |---|---|
 | İptal ve düzenleme | Önce işlenen geçerlidir. İptal önceyse düzenleme kaydedilmez, düzenleme önceyse iptal eden uyarı görür ve güncel hale bakıp yeniden dener |
 | Link yenileme ve başka bir değişiklik | Önce işlenen geçerlidir. Diğeri uyarı görür ve güncel hale bakıp yeniden dener |
+| Kaldırma ve başka bir değişiklik | Etkinlik her durumda kaldırılmış kalır. Kaldırma sürüme bakmaz: değişiklik önceyse ardından yine kaldırılır, kaldırma önceyse değişiklik reddedilir |
 | Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
@@ -225,7 +230,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | `session`, `account`, `verification` | Better Auth'un kendi tabloları | 1.3 |
 | `club` | ad, `name_key` (adın harf farkı silinmiş hali, tekil), varsayılan afiş (`poster_shape`, `poster_color`; seçilmezse `duz` ve `mavi`), `is_demo` | 2.1 |
 | `club_member` | `club_id`, `user_id`; ikisi birlikte tekil | 2.1 |
-| `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `version` (her kayıtta artar, eski formun üzerine yazmasını engeller), `visibility`, `link_code` (tekil), `removed_at`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
+| `event` | `club_id`, `created_by`, bilgiler, afiş (`poster_shape`, `poster_color`; kulübünkiyle başlar), `status`, `version` (her kayıtta artar, eski formun üzerine yazmasını engeller), `visibility`, `link_code` (tekil), `removed_at`, `removed_by`, `is_demo`, `is_sample` | 2.2, 2.3b, 2.4, 5.1, 5.2 |
 | `ticket` | `event_id`, `user_id`, `holder_name`, `status` (geçerli, kullanıldı, iptal), `qr_token` (tekil), `short_code` (tekil), kayıt anındaki yer ve saatler, `used_at`, `used_by` | 3.1, 3.2, 4.1 |
 | `app_setting` | demo açık/kapalı | 5.1 |
 | `demo_rate_limit` | IP, zaman aralığı, sayı | 5.1 |
@@ -250,6 +255,9 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Etkinlik sayfası herkese açılınca taslak sekme başlığından ya da link önizlemesinden sızar | Sayfa ve başlık aynı kontrolden geçer, tek soru sorulur: "bu kişi bunu görebilir mi?" | 2.3: önizleme botlarına da taslak ve olmayan adres aynı yanıtı verir |
 | Linkli etkinlik normal adresinden açılır | Yetkisiz kişiye yalnızca kodlu adres açılır | 2.3b: normal adres, olmayan adresle aynı yanıtı verir |
 | Linkin kodu tahmin edilir ya da sızar | Kod sunucuda güvenli rastgele üretilir (160 bit), yalnızca yetkilinin sayfasına yazılır, yenilenebilir | 2.3b: kod yetkisiz yanıtlarda yoktur; yenilenen eski link "bulunamadı" verir |
+| Yönetici olmayan biri etkinliği kaldırır | Yöneticilik işlemin içinde, satır kilitlendikten sonra veritabanından okunur | 2.4: yakalanan kaldırma isteği başka hesapla gönderilince "bulunamadı" verir, hiçbir şey değişmez |
+| Kaldırılan içerik eski adresinden, linkinden ya da önizlemesinden görünür | Kaldırılmış etkinlik, etkinliği okuyan ortak sorguda elenir | 2.4: bütün adresler olmayan adresle aynı yanıtı verir, kulübün yetkilisine de |
+| Yetkili, kaldırılan etkinliği düzenleyerek geri getirir | Kaldırma satır kilidiyle yazılır, kaldırılmış etkinlikte hiçbir işlem yapılmaz | 2.4: eşzamanlı kaldırma ve düzenleme testi |
 | Giriş sonrası sahte siteye yönlendirme | Yalnızca site içi dönüş adresi | 1.3: dış adres verilince ana sayfaya döner |
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
 | Şekil ya da renk alanına SVG veya kod yazılır | Yalnızca listedeki anahtarlar kabul edilir | 2.1 ve 2.2: listede olmayan şekil ya da renk reddedilir |
@@ -480,29 +488,54 @@ Demo aynı yapıyı kullanacak.
 - Link, etkinlik bitene ya da iptal edilene kadar yenilenebilir. İptalden sonra yenilenmez, linki bilenler iptali görebilsin.
 - Kulüp sayfasında linkli etkinliğin afişinde "Yalnızca linkle" yazar.
 
-- [ ] Test: formda iki seçenek açıklamalarıyla görünür; varsayılan herkese açıktır; listede olmayan değer reddedilir.
-- [ ] Test: linkli etkinlik listede yoktur, normal adresinden açılmaz.
-- [ ] Test: yetkisiz kişi linkli etkinliğin normal adresiyle olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez; kod hiçbir yetkisiz yanıtta geçmez.
-- [ ] Test: kod en az 128 bittir, her etkinlikte farklıdır ve etkinliğin kimliğini ya da adını içermez.
-- [ ] Test: taslağın linki yetkisiz kişiye olmayan linkle aynı yanıtı verir, yayınlanınca açılır.
-- [ ] Test: herkese açık yapılınca link normal sayfaya yönlendirir; yeniden linkli yapılınca normal adres ve liste hemen kapanır.
-- [ ] Test: iptal edilen linkli etkinlik linkinden "İptal edildi" diye açılır.
-- [ ] Test: "Kopyalandı" yazar ve panodaki link açılır; kopyalama çalışmazsa link seçilidir.
-- [ ] Test: link yenileme onay sorar, vazgeçilirse link değişmez.
-- [ ] Test: link yenilenince eskisi "bulunamadı" verir.
-- [ ] Test: linki yalnızca kulübün yetkilisi yeniler; başkası istekle de yenileyemez.
-- [ ] Test: aynı anda gelen iki yenilemeden ve yenileme ile iptalden yalnızca biri yapılır; eski sayfadan yenilenmez.
-- [ ] Test: sayfa `noindex` taşır ve `Referrer-Policy` doğrudur.
-- [ ] Test: kulüp sayfasında linkli etkinliğin afişinde "Yalnızca linkle" yazar.
-- [ ] Kanıt: form, yetkilinin sayfası, linkli sayfa ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: linki gizli sekmede açar, yeniler ve eskisini denersin.
+- [x] Test: formda iki seçenek açıklamalarıyla görünür; varsayılan herkese açıktır; listede olmayan değer reddedilir.
+- [x] Test: linkli etkinlik listede yoktur, normal adresinden açılmaz.
+- [x] Test: yetkisiz kişi linkli etkinliğin normal adresiyle olmayan adres arasında sayfada, sekme başlığında ve link önizlemesinde fark görmez; kod hiçbir yetkisiz yanıtta geçmez.
+- [x] Test: kod en az 128 bittir, her etkinlikte farklıdır ve etkinliğin kimliğini ya da adını içermez.
+- [x] Test: taslağın linki yetkisiz kişiye olmayan linkle aynı yanıtı verir, yayınlanınca açılır.
+- [x] Test: herkese açık yapılınca link normal sayfaya yönlendirir; yeniden linkli yapılınca normal adres ve liste hemen kapanır.
+- [x] Test: iptal edilen linkli etkinlik linkinden "İptal edildi" diye açılır.
+- [x] Test: "Kopyalandı" yazar ve panodaki link açılır; kopyalama çalışmazsa link seçilidir.
+- [x] Test: link yenileme onay sorar, vazgeçilirse link değişmez.
+- [x] Test: link yenilenince eskisi "bulunamadı" verir.
+- [x] Test: linki yalnızca kulübün yetkilisi yeniler; başkası istekle de yenileyemez.
+- [x] Test: aynı anda gelen iki yenilemeden ve yenileme ile iptalden yalnızca biri yapılır; eski sayfadan yenilenmez.
+- [x] Test: sayfa `noindex` taşır ve `Referrer-Policy` doğrudur.
+- [x] Test: kulüp sayfasında linkli etkinliğin afişinde "Yalnızca linkle" yazar.
+- [x] Kanıt: form, yetkilinin sayfası, linkli sayfa ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: linki gizli sekmede açar, yeniler ve eskisini denersin.
 
 "Mevcut biletler geçerli kalır" testi, bilet geldiğinde 3.2'de yazılır.
 
 #### 2.4 Yayından kaldırma
-- [ ] Test: yalnızca yönetici kaldırabilir; yönetici başkasının etkinliğini düzenleyemez.
-- [ ] Test: kaldırılan etkinlik listede, normal adresinde ve linkinde açılmaz.
+
+**Yönetici**
+- Yönetici sayfasında (`/yonetici`) kulüplerin altında bütün kulüplerin yayınlanmış etkinlikleri listelenir: linkli, iptal edilmiş ve bitmiş olanlar dahil. Taslaklar ve kaldırılmış olanlar görünmez.
+- Etkinliğin bilgileri `/yonetici/etkinlik/[id]` adresinde salt okunurdur ve oradan kaldırılır. Düzenleme yoktur. Linkli etkinliğin kodu yöneticiye gösterilmez, yalnızca linkli olduğu yazar.
+- Kaldırma onay sorar ve geri alınamayacağını yazar. Kimin ne zaman kaldırdığı veritabanına kaydedilir (`removed_by`, `removed_at`), sitede gösterilmez.
+
+**Kaldırılan etkinlik**
+- Listede, normal adresinde ve linkinde olmayan adresle aynı yanıtı verir. Sekme başlığı ve link önizlemesi de buna dahildir. Kulübün yetkilisi de aynı yanıtı alır.
+- Kulüp sayfasında ayrı bir grupta adı ve "Yönetici tarafından kaldırıldı" yazısı kalır. Açılamaz.
+- Düzenleme, yayınlama, iptal, silme ve link yenileme istekle de yapılamaz.
+
+**Yetki ve kilit**
+- Yöneticilik hem sayfada hem işlemin içinde, sunucuda kontrol edilir. Yönetici olmayan "bulunamadı" görür.
+- Kaldırma önceki adımlardaki satır kilidini kullanır ama sürüme bakmaz. Baksaydı, o sırada kaydedilen bir düzenleme kaldırmayı durdururdu.
+
+- [ ] Test: yönetici sayfasında bütün kulüplerin yayınlanmış etkinlikleri görünür: linkli, iptal edilmiş ve bitmiş olanlar dahil; taslaklar görünmez.
+- [ ] Test: yönetici etkinliğin bilgilerini salt okunur görür; linkli etkinliğin kodu yöneticiye giden hiçbir yanıtta yoktur; taslağın yönetici adresi olmayan adresle aynı yanıtı verir.
+- [ ] Test: yalnızca yönetici kaldırabilir; kulüp yetkilisi, öğrenci ve ziyaretçi istekle de kaldıramaz; yöneticiliği geri alınan kişi açık sayfasından kaldıramaz.
+- [ ] Test: yönetici başkasının etkinliğini düzenleyemez.
+- [ ] Test: kaldırma onay sorar ve geri alınamayacağını yazar, vazgeçilirse bir şey değişmez; kimin ne zaman kaldırdığı kaydedilir, ikinci kaldırma bunu değiştirmez.
+- [ ] Test: kaldırılan etkinlik listede, normal adresinde ve linkinde açılmaz; sayfada, sekme başlığında ve link önizlemesinde olmayan adresten ayırt edilemez, kulübün yetkilisi için de.
+- [ ] Test: kulüp sayfasında adı ve "Yönetici tarafından kaldırıldı" yazısı kalır, linki ve düğmesi yoktur.
+- [ ] Test: kaldırılan etkinlik istekle de düzenlenemez, iptal edilemez, silinemez ve linki yenilenemez.
+- [ ] Test: aynı anda gelen kaldırma ve düzenlemede etkinlik, hangisi önce işlenirse işlensin kaldırılmış kalır; iptal ve link yenilemede de öyle.
+- [ ] Kanıt: yönetici sayfası, etkinliğin yönetici sayfası, onay penceresi ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: bir etkinliği kaldırır, adresini gizli sekmede denersin.
+
+Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okutulmaması 4.1'de test edilir.
 
 ### Aşama 3: Kayıt ve bilet
 
@@ -523,7 +556,7 @@ Demo aynı yapıyı kullanacak.
 - [ ] Test: başkasının bilet adresi "bulunamadı" verir.
 - [ ] Test: QR yalnızca token içerir; kısa kodda karışan karakter yoktur.
 - [ ] Test: ad değişince mevcut bilet değişmez; etkinlik linki yenilenince bilet geçerli kalır.
-- [ ] Test: kaldırılan etkinliğin biletinde başlık görünmez.
+- [ ] Test: kaldırılan etkinliğin biletinde başlık görünmez, yerine "Bu etkinlik yönetici tarafından kaldırıldı" yazar.
 - [ ] Sen: biletini telefonda açarsın.
 
 #### 3.3 Bilet iptali, kod yenileme, değişiklik uyarısı
@@ -542,6 +575,7 @@ Demo aynı yapıyı kullanacak.
 - [ ] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
 - [ ] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
 - [ ] Test: yetkisiz kişi okutamaz; 2 saatten erken ve bitişten sonra okutulamaz.
+- [ ] Test: kaldırılan etkinliğin bileti okutulamaz; okutma ve kaldırma aynı anda gelince de etkinlik kaldırılmış kalır.
 - [ ] Test: kullanılmış bilet iptal edilemez ve kodu yenilenemez; ilk okutmadan sonra saat kilitlidir.
 - [ ] Test: katılımcı listesi e-posta içermez ve başka kulübe açılmaz.
 - [ ] Sen: aynı kodu iki kez girer, "zaten kullanıldı" ve geçen süreyi görürsün.

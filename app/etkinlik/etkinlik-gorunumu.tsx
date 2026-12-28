@@ -7,7 +7,7 @@ import { Afis } from "../../tasarim/afis.tsx";
 import { IPTAL_KUTUSU } from "../../tasarim/bicimler.ts";
 import { SayfaBasligi } from "../../tasarim/sayfa-basligi.tsx";
 
-type Etkinlik = Awaited<ReturnType<typeof gorunenEtkinlik>>;
+type Etkinlik = Omit<Awaited<ReturnType<typeof gorunenEtkinlik>>, "yetkili" | "linkKodu">;
 
 const BASLIK: Record<Asama, string> = {
   taslak: "Taslak",
@@ -24,7 +24,7 @@ export function etkinlikBasligi({ baslik, asama, baslangic, yer, kulup }: Etkinl
   return { title, description, openGraph: { title, description, locale: "tr_TR", siteName: "Kampüs Etkinlik" } };
 }
 
-/** Etkinliğin bilgileri. Normal ve linkli adresin ortak görünümüdür, yetkilinin düğmeleri `children` olarak gelir. */
+/** Etkinliğin bilgileri. Normal, linkli ve yönetici adresinin ortak görünümüdür, düğmeler `children` olarak gelir. */
 export function EtkinlikGorunumu({
   etkinlik,
   geri,

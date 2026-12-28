@@ -43,4 +43,5 @@ export async function yoneticiGerekli() {
   const kisi = await oturumdakiKisi();
   if (!kisi?.yonetici) notFound();
   if (kisi.ad === null) redirect(adOnayiYolu("/yonetici"));
+  return kisi;
 }
