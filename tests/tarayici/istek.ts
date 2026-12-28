@@ -46,13 +46,20 @@ export function yanitinIcerigi(govde: string, kimlik: string) {
   return { yazi: sirala(metin.replace(/<script[\s\S]*?<\/script>/g, "")), veri: sirala(veri) };
 }
 
-/** Yakalanan isteği başka birinin çerezleriyle gönderir. */
-export async function yenidenGonder(request: APIRequestContext, istek: Request, cerezler: { name: string; value: string }[]) {
+/** Yakalanan isteği başka birinin çerezleriyle gönderir. `degistir` gönderilen veriyi elle değiştiren kişidir. */
+export async function yenidenGonder(
+  request: APIRequestContext,
+  istek: Request,
+  cerezler: { name: string; value: string }[],
+  degistir?: (govde: string) => string,
+) {
   const basliklar = await istek.allHeaders();
   const headers: Record<string, string> = {
     origin: new URL(istek.url()).origin,
     cookie: cerezler.map((c) => `${c.name}=${c.value}`).join("; "),
   };
   for (const ad of ["accept", "content-type", "next-action", "next-router-state-tree"]) headers[ad] = basliklar[ad];
-  return request.post(istek.url(), { headers, data: istek.postDataBuffer()!, maxRedirects: 0 });
+  const govde = istek.postDataBuffer()!;
+  const data = degistir ? Buffer.from(degistir(govde.toString("utf8")), "utf8") : govde;
+  return request.post(istek.url(), { headers, data, maxRedirects: 0 });
 }

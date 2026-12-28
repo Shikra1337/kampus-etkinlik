@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { club, clubMember, event } from "../../db/schema.ts";
+import { club, clubMember, event, ticket } from "../../db/schema.ts";
 import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { test } from "./oturum.ts";
 
@@ -146,11 +146,16 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
     await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
   }
+  // Kaydolmuş kişinin gördüğü sayfalar. Buraya kadar düğme vardı.
+  await expect(page.getByRole("button", { name: "Kaydol", exact: true })).toBeVisible();
+  const { place, startsAt, endsAt } = taslak;
+  await t.db.insert(ticket).values({ eventId: taslak.id, userId: yonetici.id, holderName: "Uzunad".repeat(13), place, startsAt, endsAt });
   const linkCode = randomBytes(20).toString("hex");
   await t.db.update(event).set({ visibility: "linkle", linkCode }).where(eq(event.id, taslak.id));
   for (const yol of [`/kulup/${id}`, `/etkinlik/${taslak.id}`, `/link/${linkCode}`]) {
     await kontrol(yol);
     await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
+    if (yol !== `/kulup/${id}`) await expect(page.getByText("Bu etkinliğe kaydoldun.")).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
   }
 });

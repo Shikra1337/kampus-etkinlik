@@ -1,8 +1,12 @@
 import { io } from "next/cache";
+import Link from "next/link";
 import { yayindakileriGetir } from "../etkinlik/islemler.ts";
+import { etkinlikYolu, kaydaAcik, yerYazisi } from "../etkinlik/kurallar.ts";
 import { ayinGunu, kisaTarih, turkiyeSaati } from "../etkinlik/zaman.ts";
+import { oturumdakiKisi } from "../giris/oturum.ts";
 import { AfisListesi } from "../tasarim/afis.tsx";
 import { AfisCizimi, RENKLER, type RenkAnahtari, type SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
+import { Button } from "../tasarim/ui/button.tsx";
 
 type Gruplar = Awaited<ReturnType<typeof yayindakileriGetir>>;
 
@@ -19,7 +23,8 @@ const SUSLER: [SekilAnahtari, RenkAnahtari][] = [
 /** Her istekte veritabanından okunur, böylece yayınlanan, düzenlenen ve iptal edilen hemen görünür. */
 export async function EtkinlikListesi() {
   await io();
-  return <Etkinlikler {...await yayindakileriGetir()} />;
+  const kisi = await oturumdakiKisi();
+  return <Etkinlikler {...await yayindakileriGetir(new Date(), kisi?.id)} />;
 }
 
 export function Etkinlikler({ buHafta, dahaSonra }: Gruplar) {
@@ -51,13 +56,19 @@ export function Etkinlikler({ buHafta, dahaSonra }: Gruplar) {
   );
 }
 
-/** Listenin ilk etkinliği büyüktür. Büyük afişte bilgisayarda kulübün adı da yazar. */
+/**
+ * Listenin ilk etkinliği büyüktür. Büyük afişte bilgisayarda kulübün adı da yazar. "Kaydol" etkinliğin sayfasına
+ * götürür, kayıt orada yapılır: kişi önce ayrıntıları ve biletin hangi adla kesileceğini görsün.
+ */
 function Grup({ etkinlikler, ilkBuyuk }: { etkinlikler: Gruplar["buHafta"]; ilkBuyuk: boolean }) {
   return (
     <AfisListesi
       ilkBuyuk={ilkBuyuk}
-      afisler={etkinlikler.map(({ id, baslik, baslangic, kontenjan, sekil, renk, kulup }, i) => {
-        const yerel = turkiyeSaati(baslangic);
+      afisler={etkinlikler.map((etkinlik, i) => {
+        const { id, baslik, sekil, renk, kulup } = etkinlik;
+        const buyuk = ilkBuyuk && i === 0;
+        const yol = etkinlikYolu({ id });
+        const yerel = turkiyeSaati(etkinlik.baslangic);
         return {
           anahtar: id,
           sekil,
@@ -66,12 +77,19 @@ function Grup({ etkinlikler, ilkBuyuk }: { etkinlikler: Gruplar["buHafta"]; ilkB
           ust: (
             <>
               {kisaTarih(yerel)}
-              {ilkBuyuk && i === 0 && <span className="hidden md:inline">, {kulup.ad}</span>}
+              {buyuk && <span className="hidden md:inline">, {kulup.ad}</span>}
             </>
           ),
           baslik,
-          alt: `${kontenjan} yer`,
-          yol: `/etkinlik/${id}`,
+          alt: yerYazisi(etkinlik),
+          yol,
+          dugme: buyuk && kaydaAcik(etkinlik) && !etkinlik.kaydoldu && (
+            <Button asChild variant="outline" className="border-white">
+              <Link href={yol} aria-label={`Kaydol: ${baslik}`}>
+                Kaydol
+              </Link>
+            </Button>
+          ),
         };
       })}
     />

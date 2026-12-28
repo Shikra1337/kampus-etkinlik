@@ -1,6 +1,6 @@
 // Tablolar gerektikleri adımda buraya eklenir (SPEC.md, "Tablolar").
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { Gorunurluk } from "../etkinlik/kurallar.ts";
 import type { RenkAnahtari, SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
 
@@ -142,5 +142,34 @@ export const event = pgTable(
     check("event_ends_after_start", sql`${tablo.endsAt} > ${tablo.startsAt}`),
     check("event_capacity_min", sql`${tablo.capacity} >= 1`),
     check("event_link_has_code", sql`${tablo.visibility} <> 'linkle' or ${tablo.linkCode} is not null`),
+  ],
+);
+
+export const ticket = pgTable(
+  "ticket",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    // Bileti olan etkinlik ve hesap veritabanından silinemez. Hesap silinecekse önce biletteki ad ve hesap bağı
+    // boşaltılır, yoksa silinen kişinin adı bilette kalırdı.
+    eventId: text("event_id")
+      .notNull()
+      .references(() => event.id),
+    userId: text("user_id").references(() => user.id),
+    // Kayıt anındaki ad. Kişi adını sonradan değiştirse de bilet değişmez.
+    holderName: text("holder_name"),
+    status: text("status").$type<"gecerli" | "kullanildi" | "iptal">().notNull().default("gecerli"),
+    // Etkinliğin kayıt anındaki yeri ve saatleri. Etkinlik sonradan değişirse fark buradan anlaşılır (SPEC.md, 3.3).
+    place: text("place").notNull(),
+    startsAt: zaman("starts_at").notNull(),
+    endsAt: zaman("ends_at").notNull(),
+  },
+  (tablo) => [
+    // Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olur. Etkinliğin biletleri de bununla sayılır.
+    uniqueIndex("ticket_active_unique")
+      .on(tablo.eventId, tablo.userId)
+      .where(sql`${tablo.status} <> 'iptal'`),
+    index("ticket_user_id_idx").on(tablo.userId),
   ],
 );

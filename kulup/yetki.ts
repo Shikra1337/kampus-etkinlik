@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { etkinligiGetir, linktekiEtkinlik } from "../etkinlik/islemler.ts";
+import { etkinlikYolu } from "../etkinlik/kurallar.ts";
 import { adOnayiYolu } from "../giris/donus.ts";
 import { oturumdakiKisi } from "../giris/oturum.ts";
 import { kisininKulupleri, yetkiliKulubu } from "./islemler.ts";
@@ -34,11 +35,9 @@ export const kulupYetkilisiGerekli = cache(async (kulupId: string) => {
   return { kisiId, kulup: bulunan };
 });
 
-const etkinlikYolu = (etkinlikId: string) => `/etkinlik/${encodeURIComponent(etkinlikId)}`;
-
 /** Etkinliği düzenleyen, yayınlayan, iptal eden ve silen her şey için. */
 export const etkinlikYetkilisiGerekli = cache(async (etkinlikId: string) => {
-  const { kisiId, bulunan } = await yetkiGerekli(etkinlikYolu(etkinlikId), async (id) => {
+  const { kisiId, bulunan } = await yetkiGerekli(etkinlikYolu({ id: etkinlikId }), async (id) => {
     const etkinlik = await etkinligiGetir(etkinlikId, id);
     return etkinlik?.yetkili ? etkinlik : null;
   });
@@ -54,7 +53,7 @@ export const gorunenEtkinlik = cache(async (etkinlikId: string) => {
   if (!etkinlik) notFound();
   const adsiz = kisi?.ad === null;
   // Bunları yalnızca yetkili görebildi, demek ki kişi yetkilidir.
-  if (adsiz && (etkinlik.asama === "taslak" || etkinlik.gorunurluk === "linkle")) redirect(adOnayiYolu(etkinlikYolu(etkinlikId)));
+  if (adsiz && (etkinlik.asama === "taslak" || etkinlik.gorunurluk === "linkle")) redirect(adOnayiYolu(etkinlikYolu({ id: etkinlikId })));
   // Adını onaylamamış yetkili, yayındaki etkinliği herkes gibi görür.
   return { ...etkinlik, yetkili: etkinlik.yetkili && !adsiz };
 });
@@ -66,9 +65,9 @@ export const linktenGorunen = cache(async (kod: string) => {
   const etkinlik = await linktekiEtkinlik(kod, kisi?.id ?? null);
   if (!etkinlik) notFound();
   // redirect geçicidir (307), permanentRedirect olamaz: etkinlik yeniden linkli yapılırsa aynı link burada açılmalıdır.
-  if (etkinlik.gorunurluk === "acik") redirect(etkinlikYolu(etkinlik.id));
+  if (etkinlik.gorunurluk === "acik") redirect(etkinlikYolu({ id: etkinlik.id }));
   const adsiz = kisi?.ad === null;
   // Dönüş adresi bilerek normal adrestir, kod başka bir adrese yazılmaz.
-  if (adsiz && etkinlik.asama === "taslak") redirect(adOnayiYolu(etkinlikYolu(etkinlik.id)));
+  if (adsiz && etkinlik.asama === "taslak") redirect(adOnayiYolu(etkinlikYolu({ id: etkinlik.id })));
   return { ...etkinlik, yetkili: etkinlik.yetkili && !adsiz };
 });

@@ -6,6 +6,7 @@ import { OnayliDugme } from "../../../tasarim/onayli-dugme.tsx";
 import { Button } from "../../../tasarim/ui/button.tsx";
 import { EtkinlikGorunumu, etkinlikBasligi, HERKESE } from "../etkinlik-gorunumu.tsx";
 import { etkinlikIptal, linkYenile, taslakYayinla } from "../eylemler.ts";
+import { Kayit } from "../kayit.tsx";
 import { LinkKutusu } from "../link-kutusu.tsx";
 
 const YETKILIYE: Record<Asama, string> = {
@@ -33,7 +34,9 @@ export const instant = false;
 export default async function EtkinlikSayfasi({ params }: PageProps<"/etkinlik/[id]">) {
   const etkinlik = await gorunenEtkinlik((await params).id);
   const { id, baslik, asama, kulup, surum, yetkili, linkKodu } = etkinlik;
-  if (!yetkili) return <EtkinlikGorunumu etkinlik={etkinlik} geri not={HERKESE[asama]} />;
+  // Linkli etkinliğe yetkilisi de linkin koduyla kaydolur, kimliği kimseye yetmez.
+  const kayit = <Kayit etkinlik={etkinlik} adres={linkKodu ? { kod: linkKodu } : { id }} />;
+  if (!yetkili) return <EtkinlikGorunumu etkinlik={etkinlik} geri not={HERKESE[asama]} kayit={kayit} />;
   const linkli = etkinlik.gorunurluk === "linkle";
 
   return (
@@ -41,6 +44,7 @@ export default async function EtkinlikSayfasi({ params }: PageProps<"/etkinlik/[
       etkinlik={etkinlik}
       geri={{ yol: `/kulup/${kulup.id}`, ad: kulup.ad }}
       not={(linkli ? LINKLIDE_YETKILIYE : YETKILIYE)[asama]}
+      kayit={kayit}
     >
       {linkKodu && (
         // Link değişince "Kopyalandı" yazısı kalmasın.

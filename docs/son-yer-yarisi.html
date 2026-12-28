@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Son yer yarışı</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; background: #fff; color: #111; font: 1.0625rem/1.5 Onest, system-ui, sans-serif; }
+  h1 { margin-bottom: .75rem; font-size: clamp(1.75rem, 7vw, 2.75rem); font-weight: 800; line-height: 1.1; }
+  p + p { margin-top: .75rem; }
+  .dugmeler { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0; }
+  button { min-height: 3rem; padding: .5rem 1.5rem; border: 2px solid #111; border-radius: 99rem; background: #fff; color: #111; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #f0f0f0; }
+  button[aria-pressed="true"] { background: #111; color: #fff; }
+  button:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+
+  .sahne { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; padding: .75rem 0; background: #fff; }
+  /* Telefonda yeni adımlar aşağıda belirir. Kutular üstte sabit kalır, ikisi birlikte görünür. */
+  @media (min-height: 36rem) { .sahne { position: sticky; top: 0; z-index: 1; } }
+  .sahne > div { padding: 1rem; border-radius: 1rem; }
+  .sahne h2 { font-size: 1.125rem; }
+  .ayse { background: #2448d8; color: #fff; }
+  .mehmet { background: #ff5a3a; color: #240a00; }
+  .kisi p { min-height: 3em; line-height: 1.5; }
+  .etkinlik { grid-column: 1 / -1; border: 2px solid #111; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; margin-top: .5rem; }
+  dd { font-weight: 600; }
+
+  ol { display: grid; gap: .5rem; margin: .75rem 0; padding: 0; list-style: none; counter-reset: adim; }
+  li { display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; padding: .75rem 1rem; border-radius: 1rem; background: #f0f0f0; counter-increment: adim; animation: gel .3s ease-out; }
+  li::before { content: counter(adim); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #111; color: #fff; font-weight: 700; }
+  li, .sonuc { scroll-margin-bottom: 1rem; }
+  .sonuc { padding: 1rem; border-radius: 1rem; animation: gel .3s ease-out; }
+  .sonuc strong { display: block; font-size: 1.375rem; }
+  .kotu { background: #b91c1c; color: #fff; }
+  .iyi { background: #166534; color: #fff; }
+  @keyframes gel { from { opacity: 0; transform: translateY(.5rem); } }
+  @media (prefers-reduced-motion: reduce) { li, .sonuc { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Son yer yarışı</h1>
+  <p>Etkinlikte 1 yer kaldı. Ayşe ve Mehmet aynı anda "Kaydol"a basıyor. Yeri kim alacak?</p>
+  <p>Kilit, tek anahtarlı bir oda gibidir. Anahtar kimdeyse içeri o girer, diğeri kapıda bekler. Önce kilitsiz halini dene, sonra kilitli halini.</p>
+
+  <div class="dugmeler">
+    <button type="button" data-tur="kilitsiz" aria-pressed="false">Kilitsiz</button>
+    <button type="button" data-tur="kilitli" aria-pressed="false">Kilitli</button>
+  </div>
+
+  <div class="sahne">
+    <div class="kisi ayse"><h2>Ayşe</h2><p id="ayse"></p></div>
+    <div class="kisi mehmet"><h2>Mehmet</h2><p id="mehmet"></p></div>
+    <div class="etkinlik">
+      <h2>Etkinlik</h2>
+      <dl>
+        <dt>Kalan yer</dt><dd id="yer"></dd>
+        <dt>Kilit</dt><dd id="kilit"></dd>
+        <dt>Kesilen bilet</dt><dd id="bilet"></dd>
+      </dl>
+    </div>
+  </div>
+
+  <div aria-live="polite">
+    <ol id="adimlar"></ol>
+    <div id="sonuc"></div>
+  </div>
+</main>
+
+<script>
+  // Her adım ekranda neyin değiştiğini söyler, yazılmayan bilgi önceki adımdaki gibi kalır.
+  const BASLANGIC = { ayse: "Sayfaya bakıyor", mehmet: "Sayfaya bakıyor", yer: "1", bilet: "Yok" };
+  const BASIYOR = {
+    yazi: 'Ayşe ve Mehmet aynı anda "Kaydol"a basar.',
+    ayse: '"Kaydol"a bastı',
+    mehmet: '"Kaydol"a bastı',
+  };
+  const YARISLAR = {
+    kilitsiz: {
+      kilit: "Kullanılmıyor",
+      adimlar: [
+        BASIYOR,
+        { yazi: "Site, Ayşe için boş yer var mı diye bakar. 1 yer vardır.", ayse: "Site bakıyor: 1 yer var" },
+        {
+          yazi: "Ayşe'nin bileti daha yazılmadı. O sırada site, Mehmet için de bakar. Hâlâ 1 yer görünür.",
+          mehmet: "Site bakıyor: 1 yer var",
+        },
+        { yazi: "Site, Ayşe'nin biletini yazar. Yer artık doldu.", ayse: "Bilet aldı", yer: "0", bilet: "1 (Ayşe)" },
+        {
+          yazi: 'Site, Mehmet için az önce "1 yer var" görmüştü. Yeniden bakmaz, onun biletini de yazar.',
+          mehmet: "Bilet aldı",
+          yer: "0, bir kişi fazla",
+          bilet: "2 (Ayşe ve Mehmet)",
+        },
+      ],
+      sonuc: ["kotu", "1 yer vardı, 2 bilet kesildi.", "Etkinlik günü kapıya iki kişi gelir ama içeride tek yer vardır."],
+    },
+    kilitli: {
+      kilit: "Boşta",
+      adimlar: [
+        BASIYOR,
+        {
+          yazi: "Ayşe'nin isteği kıl payı önce ulaşır ve kilidi alır. Mehmet'inki de önce gelebilirdi, sonuç yine tek bilet olurdu.",
+          ayse: "Kilit onda",
+          kilit: "Ayşe'de",
+        },
+        { yazi: "Mehmet'in isteği kilidin dolu olduğunu görür ve bekler. Bu, saniyeden kısa sürer.", mehmet: "Bekliyor" },
+        { yazi: "Site, Ayşe için bakar. 1 yer vardır.", ayse: "Site bakıyor: 1 yer var" },
+        { yazi: "Site, Ayşe'nin biletini yazar ve kilidi bırakır.", ayse: "Bilet aldı", yer: "0", bilet: "1 (Ayşe)", kilit: "Boşta" },
+        {
+          yazi: "Sıra Mehmet'tedir, kilidi o alır. Site ancak şimdi bakar ve yer kalmadığını görür.",
+          mehmet: "Site bakıyor: yer yok",
+          kilit: "Mehmet'te",
+        },
+        { yazi: 'Mehmet "Kontenjan doldu" yazısını görür. Kilit bırakılır.', mehmet: "Kontenjan doldu", kilit: "Boşta" },
+      ],
+      sonuc: ["iyi", "1 yer vardı, 1 bilet kesildi.", "Site, yeri kilidi aldıktan sonra saydığı için eski bilgiyle karar vermedi."],
+    },
+  };
+  const ARA_MS = 2200;
+  const bul = (id) => document.getElementById(id);
+  let zamanlayici;
+
+  function goster(durum) {
+    for (const id of ["ayse", "mehmet", "yer", "kilit", "bilet"]) if (durum[id]) bul(id).textContent = durum[id];
+  }
+
+  /** Yeni gelen kutu ekranın altında kalmışsa sayfayı ona kadar kaydırır. */
+  function ekle(yer, kutu) {
+    yer.append(kutu);
+    const hareketsiz = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    kutu.scrollIntoView({ block: "nearest", behavior: hareketsiz ? "auto" : "smooth" });
+  }
+
+  function oynat(tur) {
+    clearTimeout(zamanlayici);
+    const { kilit, adimlar, sonuc } = YARISLAR[tur];
+    bul("adimlar").replaceChildren();
+    bul("sonuc").replaceChildren();
+    goster({ ...BASLANGIC, kilit });
+    const sonraki = (i) => {
+      if (i === adimlar.length) {
+        const [sinif, baslik, aciklama] = sonuc;
+        const kutu = Object.assign(document.createElement("div"), { className: `sonuc ${sinif}` });
+        kutu.append(Object.assign(document.createElement("strong"), { textContent: baslik }), aciklama);
+        ekle(bul("sonuc"), kutu);
+        return;
+      }
+      ekle(bul("adimlar"), Object.assign(document.createElement("li"), { textContent: adimlar[i].yazi }));
+      goster(adimlar[i]);
+      zamanlayici = setTimeout(sonraki, ARA_MS, i + 1);
+    };
+    sonraki(0);
+  }
+
+  goster({ ...BASLANGIC, kilit: "Boşta" });
+  const dugmeler = document.querySelectorAll("button");
+  for (const dugme of dugmeler) {
+    dugme.addEventListener("click", () => {
+      for (const d of dugmeler) d.setAttribute("aria-pressed", String(d === dugme));
+      oynat(dugme.dataset.tur);
+    });
+  }
+</script>
+</body>
+</html>

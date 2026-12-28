@@ -8,7 +8,9 @@ import { DAR_SAYFA, HATA_KUTUSU, IKINCI_DUGME, LINK } from "../../tasarim/biciml
 import { SayfaBasligi } from "../../tasarim/sayfa-basligi.tsx";
 import { googleIleGir } from "./eylemler.ts";
 
-export const metadata: Metadata = { title: "Giriş | Kampüs Etkinlik" };
+// Dönüş adresinde linkli etkinliğin kodu olabilir. Aynı kural next.config.ts'te başlık olarak da vardır, buradaki
+// site içinden geçilince de geçerlidir.
+export const metadata: Metadata = { title: "Giriş | Kampüs Etkinlik", referrer: "same-origin" };
 
 // Sayfanın tamamı oturuma bağlı, bu yüzden önceden hazırlanacak bir parçası yok.
 export const instant = false;

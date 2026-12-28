@@ -5,7 +5,14 @@
 import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import * as islemler from "../../etkinlik/islemler.ts";
-import { etkinlikKontrol, type Asama, type EtkinlikHatalari } from "../../etkinlik/kurallar.ts";
+import {
+  etkinlikKontrol,
+  etkinlikYolu,
+  type Asama,
+  type EtkinlikAdresi,
+  type EtkinlikHatalari,
+} from "../../etkinlik/kurallar.ts";
+import { girisGerekli } from "../../giris/oturum.ts";
 import { etkinlikYetkilisiGerekli, kulupYetkilisiGerekli } from "../../kulup/yetki.ts";
 
 /** `hatalar` kutuların altında, `hata` düğmenin üstünde görünür. */
@@ -49,9 +56,27 @@ export async function etkinlikDuzelt(
       hata: "Bu etkinlik başka yerde değiştirilmiş, o yüzden kaydedilmedi. Yazdıkların burada duruyor. Saklamak istediğini kopyala, sonra sayfayı yenileyip güncel halini düzenle.",
     };
   }
+  if (typeof sonuc === "object") {
+    return { hatalar: { kontenjan: `Şu an ${sonuc.kayitli} kişi kayıtlı, kontenjan bundan az olamaz.` } };
+  }
   if (sonuc !== "tamam") return { hata: KILITLI[sonuc] };
   refresh();
   redirect(`/etkinlik/${id}`);
+}
+
+/**
+ * Kişiyi etkinliğe kaydeder. Oturumu biten ya da adını onaylamamış kişi, bunları yapınca aynı etkinliğe döner.
+ * Kaydolduğunu da, neden kaydolamadığını da (doldu, başladı, iptal edildi) sayfanın yeni hali gösterir.
+ * `gorulenAd`: düğmenin yanında yazan ad. Onaylı ad o arada değiştiyse bilet kesilmez, kişi yeni adı görüp yeniden basar.
+ */
+export async function kaydol(adres: EtkinlikAdresi, gorulenAd: string): Promise<string | undefined> {
+  const { id } = await girisGerekli(etkinlikYolu(adres));
+  const sonuc = await islemler.kaydol(adres, { id, ad: gorulenAd });
+  if (sonuc === "yok") notFound();
+  refresh();
+  // Sayfa yenilenene kadar yeniden yer açılmış olabilir, o zaman düğme durur ve üstünde bu yazar.
+  if (sonuc === "dolu") return "Kontenjan doldu.";
+  if (sonuc === "ad") return "Adın değişmiş, kontrol edip yeniden Kaydol'a bas.";
 }
 
 // Aşağıdakiler onay penceresinden çağrılır. İşlem yapılmadıysa nedenini döner, pencere onu gösterir.
