@@ -92,6 +92,15 @@ Bağlantısız iki telefon aynı bileti kabul edebilirdi. Bağlantı yoksa "kont
 **Linkli etkinlik ayrı, rastgele bir kod kullanır.**
 Etkinliğin kendi numarasını kullansaydık link yenilenemezdi. Kod ayrı olduğu için yenilenince biletler etkilenmez.
 
+**Yetkili etkinliği normal adresinden yönetir (linkinden değil).**
+Kod böylece yalnızca paylaşılan linkte durur. Yönetirken adres çubuğunda görünen adres yanlışlıkla paylaşılırsa kimseye açılmaz.
+
+**Herkese açık yapılan etkinliğin kodu silinmez.**
+Dağıtılmış linkler normal sayfaya yönlendirilir. Yönlendirme geçicidir: kalıcı olsaydı tarayıcı onu saklar, etkinlik yeniden linkli olunca kişiyi kapalı adrese götürürdü.
+
+**İptal edilen etkinliğin linki yenilenmez.**
+Yenilenseydi linki elinde olanlar "bulunamadı" görür, iptali öğrenemezdi.
+
 **Demo ayrı bir sistem değil, bir işarettir.**
 Ayrı kod yazmak iki kat iş ve iki kat hata demek. Demoyu deneyen kişi de gerçek kodu dener.
 

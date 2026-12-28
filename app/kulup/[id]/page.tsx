@@ -6,7 +6,7 @@ import { duzenlenebilir } from "../../../etkinlik/kurallar.ts";
 import { ayinGunu, kisaTarih, turkiyeSaati } from "../../../etkinlik/zaman.ts";
 import { kulupYetkilisiGerekli } from "../../../kulup/yetki.ts";
 import { AfisListesi } from "../../../tasarim/afis.tsx";
-import { IPTAL_ETIKETI } from "../../../tasarim/bicimler.ts";
+import { IPTAL_ETIKETI, LINKLI_ETIKETI } from "../../../tasarim/bicimler.ts";
 import { OnayliDugme } from "../../../tasarim/onayli-dugme.tsx";
 import { SayfaBasligi } from "../../../tasarim/sayfa-basligi.tsx";
 import { Button } from "../../../tasarim/ui/button.tsx";
@@ -40,7 +40,7 @@ export default async function KulupSayfasi({ params }: PageProps<"/kulup/[id]">)
           : "Taslakları yalnızca kulübün yetkilileri görür. Yayınlamak için taslağı aç."}
       </Bolum>
       <Bolum ad="Yayındakiler" etkinlikler={yayindakiler}>
-        {yayindakiler.length === 0 ? "Şu an yayında etkinlik yok." : "Bunları herkes görür. İptal etmek için etkinliği aç."}
+        {yayindakiler.length === 0 ? "Şu an yayında etkinlik yok." : "Herkese açık olanlar ana sayfada da görünür. İptal etmek için etkinliği aç."}
       </Bolum>
       {gecmis.length > 0 && <Bolum ad="Geçmiş ve iptal edilenler" etkinlikler={gecmis} />}
     </main>
@@ -56,19 +56,23 @@ function Bolum({ ad, etkinlikler, children }: { ad: string; etkinlikler: Etkinli
       </div>
       <AfisListesi
         ilkBuyuk={false}
-        afisler={etkinlikler.map(({ id, baslik, baslangic, kontenjan, sekil, renk, asama }) => ({
+        afisler={etkinlikler.map(({ id, baslik, baslangic, kontenjan, sekil, renk, asama, gorunurluk }) => ({
           anahtar: id,
           sekil,
           renk,
           gun: ayinGunu(turkiyeSaati(baslangic)),
           ust: kisaTarih(turkiyeSaati(baslangic)),
           baslik,
-          alt:
-            asama === "iptal" ? (
-              <span className={IPTAL_ETIKETI}>İptal edildi</span>
-            ) : (
-              ({ bitti: "Sona erdi", basladi: "Başladı" }[asama as string] ?? `${kontenjan} yer`)
-            ),
+          alt: (
+            <span className="flex flex-col items-start">
+              {asama === "iptal" ? (
+                <span className={IPTAL_ETIKETI}>İptal edildi</span>
+              ) : (
+                ({ bitti: "Sona erdi", basladi: "Başladı" }[asama as string] ?? `${kontenjan} yer`)
+              )}
+              {gorunurluk === "linkle" && <span className={LINKLI_ETIKETI}>Yalnızca linkle</span>}
+            </span>
+          ),
           yol: `/etkinlik/${id}`,
           dugme: duzenlenebilir(asama) && (
             <div className="flex flex-wrap gap-2">

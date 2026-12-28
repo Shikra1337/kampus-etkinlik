@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { club, clubMember, event } from "../db/schema.ts";
@@ -7,6 +7,8 @@ import {
   etkinlikDuzelt,
   etkinlikIptal,
   kulubunEtkinlikleri,
+  linktekiEtkinlik,
+  linkYenile,
   taslakEkle,
   taslakSil,
   taslakYayinla,
@@ -110,6 +112,12 @@ describe("etkinlik bilgileri", () => {
       expect(kontrol({ renk: deger })).toEqual({ hatalar: { renk: "Bu renk listede yok." } });
     },
   );
+});
+
+test("görünürlük: yalnızca iki seçenek kabul edilir, gönderilmezse alan yoktur", () => {
+  expect(gecerli().gorunurluk).toBeUndefined();
+  for (const gorunurluk of ["acik", "linkle"]) expect(gecerli({ gorunurluk }).gorunurluk).toBe(gorunurluk);
+  for (const gorunurluk of ["gizli", "Linkle", "__proto__"]) expect(hatalar({ gorunurluk })).toEqual(["gorunurluk"]);
 });
 
 describe.each(["America/Los_Angeles", "UTC", "Europe/Istanbul", "Pacific/Auckland"])("bilgisayarın saati %s", (dilim) => {
@@ -229,12 +237,13 @@ describe("etkinlik işlemleri", { concurrent: true, timeout: 90_000 }, () => {
             taslakYayinla(id, kisiId, 1),
             etkinlikIptal(id, kisiId, 1),
             taslakSil(id, kisiId),
+            linkYenile(id, kisiId, 1),
             // Olmayan taslağın yanıtı da aynıdır.
             etkinligiGetir(randomUUID(), kisiId),
             etkinlikDuzelt(randomUUID(), kisiId, 1, bilgi()),
             taslakSil(randomUUID(), kisiId),
           ]),
-        ).toEqual([null, null, bos, "yok", "yok", "yok", "yok", null, "yok", "yok"]);
+        ).toEqual([null, null, bos, "yok", "yok", "yok", "yok", "yok", null, "yok", "yok"]);
       }),
     );
     expect(await satir(id)).toEqual(once);
@@ -461,6 +470,138 @@ describe("etkinlik işlemleri", { concurrent: true, timeout: 90_000 }, () => {
     expect(await satir(biten)).toMatchObject({ status: "yayinda", version: 1 });
   });
 
+  const linkli = () => bilgi({ gorunurluk: "linkle" });
+  const KOD = /^[\da-f]{40}$/; // 160 bit
+
+  test("görünürlük seçilmezse etkinlik herkese açıktır ve kodu yoktur; mevcut etkinlikte değişmez", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Varsayılan");
+    const id = (await taslakEkle(kulup.id, yetkili.id, bilgi()))!;
+    expect(await satir(id)).toMatchObject({ visibility: "acik", linkCode: null });
+    const gizli = (await taslakEkle(kulup.id, yetkili.id, linkli()))!;
+    const { linkCode } = await satir(gizli);
+    expect(await etkinlikDuzelt(gizli, yetkili.id, 1, bilgi())).toBe("tamam");
+    expect(await satir(gizli)).toMatchObject({ visibility: "linkle", linkCode, version: 2 });
+  });
+
+  test("kod rastgeledir, aynı bilgilerle açılan etkinliklerde de farklıdır", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Kod");
+    const idler = await Promise.all(Array.from({ length: 8 }, () => taslakEkle(kulup.id, yetkili.id, linkli())));
+    const satirlar = await Promise.all(idler.map((id) => satir(id!)));
+    for (const { id, linkCode } of satirlar) {
+      expect(linkCode).toMatch(KOD);
+      // Kimliğin hiçbir parçası kodda geçmez.
+      for (const parca of [id.slice(0, 8), id.slice(-12)]) expect(linkCode).not.toContain(parca);
+    }
+    expect(new Set(satirlar.map((e) => e.linkCode)).size).toBe(8);
+  });
+
+  test("linkli etkinlik normal adresinden ve listeden görünmez, linkinden görünür", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Linkli");
+    const baskasi = await t.oturumAc("Başkası", { yonetici: true });
+    const id = (await taslakEkle(kulup.id, yetkili.id, linkli()))!;
+    const kod = (await satir(id)).linkCode!;
+    const listede = async () => {
+      const { buHafta, dahaSonra } = await yayindakileriGetir();
+      return [...buHafta, ...dahaSonra].some((e) => e.id === id);
+    };
+    // Taslağın linki yalnızca yetkiliye açılır.
+    for (const kisiId of [null, baskasi.id]) expect(await linktekiEtkinlik(kod, kisiId)).toBeNull();
+    expect(await linktekiEtkinlik(kod, yetkili.id)).toMatchObject({ id, yetkili: true });
+
+    expect(await taslakYayinla(id, yetkili.id, 1)).toBe("tamam");
+    for (const kisiId of [null, baskasi.id]) {
+      expect(await etkinligiGetir(id, kisiId)).toBeNull();
+      expect(await linktekiEtkinlik(kod, kisiId)).toMatchObject({ id, yetkili: false, linkKodu: null });
+    }
+    expect(await etkinligiGetir(id, yetkili.id)).toMatchObject({ yetkili: true, linkKodu: kod });
+    expect(await listede()).toBe(false);
+
+    // Herkese açılınca kod durur ama kimseye gösterilmez, yeniden linkli olunca aynı link çalışır.
+    expect(await etkinlikDuzelt(id, yetkili.id, 2, bilgi({ gorunurluk: "acik" }))).toBe("tamam");
+    expect(await listede()).toBe(true);
+    expect(await etkinligiGetir(id, null)).toMatchObject({ id, linkKodu: null });
+    expect(await etkinligiGetir(id, yetkili.id)).toMatchObject({ linkKodu: null });
+    expect(await linktekiEtkinlik(kod, null)).toMatchObject({ gorunurluk: "acik" });
+    expect(await etkinlikDuzelt(id, yetkili.id, 3, linkli())).toBe("tamam");
+    expect(await listede()).toBe(false);
+    expect(await etkinligiGetir(id, null)).toBeNull();
+    expect(await linktekiEtkinlik(kod, null)).toMatchObject({ id, gorunurluk: "linkle" });
+
+    expect(await etkinlikIptal(id, yetkili.id, 4)).toBe("tamam");
+    expect(await linktekiEtkinlik(kod, null)).toMatchObject({ asama: "iptal" });
+    expect(await etkinligiGetir(id, null)).toBeNull();
+  });
+
+  test("link yenilenince eskisi hemen geçersizdir; bitende, iptal edilende ve herkese açıkta yenilenmez", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Yenileme");
+    const linkliAc = (degisen: Partial<typeof event.$inferInsert> = {}) =>
+      etkinlikAc(kulup.id, { visibility: "linkle", linkCode: randomBytes(20).toString("hex"), status: "yayinda", ...degisen });
+    const [yayinda, taslak, suren, biten, iptalli, acik] = await Promise.all([
+      linkliAc(),
+      linkliAc({ status: "taslak" }),
+      linkliAc({ startsAt: sonra(-1), endsAt: sonra(60) }),
+      linkliAc({ startsAt: sonra(-60), endsAt: sonra(-1) }),
+      linkliAc({ status: "iptal" }),
+      linkliAc({ visibility: "acik" }),
+    ]);
+    for (const id of [yayinda, taslak, suren]) {
+      const eski = (await satir(id)).linkCode!;
+      expect(await linkYenile(id, yetkili.id, 1)).toBe("tamam");
+      const yeni = await satir(id);
+      expect(yeni).toMatchObject({ linkCode: expect.stringMatching(KOD), version: 2 });
+      expect(yeni.linkCode).not.toBe(eski);
+      expect(await linktekiEtkinlik(eski, yetkili.id)).toBeNull();
+      expect(await linktekiEtkinlik(yeni.linkCode!, yetkili.id)).toMatchObject({ id });
+      // Eski sayfadan yenilenmez.
+      expect(await linkYenile(id, yetkili.id, 1)).toBe("degisti");
+      expect(await satir(id)).toEqual(yeni);
+    }
+    for (const [id, sonuc] of [[biten, "bitti"], [iptalli, "iptal"], [acik, "degisti"]]) {
+      const once = await satir(id);
+      expect(await linkYenile(id, yetkili.id, 1)).toBe(sonuc);
+      expect(await satir(id)).toEqual(once);
+    }
+    await yetkiKaldir(kulup.id, yetkili.id);
+    expect(await linkYenile(yayinda, yetkili.id, 2)).toBe("yok");
+  });
+
+  test("aynı anda gelen iki yenilemeden, yenileme ile iptalden ve yenileme ile düzenlemeden yalnızca biri yapılır", async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Link Yarışı");
+    const yenile = (id: string) => linkYenile(id, yetkili.id, 1);
+    await Promise.all(
+      [
+        yenile,
+        (id: string) => etkinlikIptal(id, yetkili.id, 1),
+        (id: string) => etkinlikDuzelt(id, yetkili.id, 1, bilgi({ gorunurluk: "acik" })),
+      ].map(async (rakip) => {
+        const linkCode = randomBytes(20).toString("hex");
+        const id = await etkinlikAc(kulup.id, { status: "yayinda", visibility: "linkle", linkCode });
+        const sonuclar = await Promise.all([yenile(id), rakip(id)]);
+        expect(sonuclar.filter((s) => s === "tamam")).toHaveLength(1);
+        const son = await satir(id);
+        expect(son.version).toBe(2);
+        expect(son.linkCode !== linkCode).toBe(sonuclar[0] === "tamam" || (rakip === yenile && sonuclar[1] === "tamam"));
+      }),
+    );
+  });
+
+  test("link yenileme kilidi beklerken gelen iptal kazanır", { concurrent: false }, async () => {
+    const { kulup, yetkili } = await yetkiliyleKulup("Link Kilidi");
+    const linkCode = randomBytes(20).toString("hex");
+    const id = await etkinlikAc(kulup.id, { status: "yayinda", visibility: "linkle", linkCode });
+    const [sonuc] = await kilitliyken(
+      [id],
+      () => [linkYenile(id, yetkili.id, 1)],
+      (tx) => tx.update(event).set({ status: "iptal", version: 2 }).where(eq(event.id, id)),
+    );
+    expect(sonuc).toBe("iptal");
+    expect(await satir(id)).toMatchObject({ linkCode, version: 2 });
+  });
+
+  test.each(["", "yok", "\u0000", "' or 1=1 --", "a".repeat(41), "A".repeat(40)])("kod olamayacak link hata vermez: %j", async (kod) => {
+    expect(await linktekiEtkinlik(kod, null)).toBeNull();
+  });
+
   test("liste: yalnızca yayında ve bitmemiş olanlar, yakın tarihli önce, hafta hafta", async () => {
     const { kulup, yetkili } = await yetkiliyleKulup("Liste");
     const simdi = new Date("2100-03-10T09:00Z"); // Çarşamba
@@ -510,6 +651,8 @@ describe("etkinlik işlemleri", { concurrent: true, timeout: 90_000 }, () => {
     const ekle = (degisen: Partial<EtkinlikBilgisi>) => taslakEkle(kulup.id, yetkili.id, { ...bilgi(), ...degisen });
     await expect(ekle({ bitis: bilgi().baslangic })).rejects.toMatchObject({ cause: { code: "23514" } });
     await expect(ekle({ kontenjan: 0 })).rejects.toMatchObject({ cause: { code: "23514" } });
+    // Linkli etkinlik kodsuz kalamaz.
+    await expect(etkinlikAc(kulup.id, { visibility: "linkle" })).rejects.toMatchObject({ cause: { code: "23514" } });
     await ekle({});
     await expect(t.db.delete(club).where(eq(club.id, kulup.id))).rejects.toMatchObject({ cause: { code: "23503" } });
   });

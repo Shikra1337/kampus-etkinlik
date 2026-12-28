@@ -16,6 +16,7 @@ const etkinlik = (baslik: string): Etkinlik => ({
   renk: "mavi",
   durum: "yayinda",
   surum: 2,
+  gorunurluk: "acik",
   kulup: { id: "k", ad: "Müzik Kulübü", sekil: "duz", renk: "mavi" },
 });
 const ciz = (buHafta: string[], dahaSonra: string[]) =>

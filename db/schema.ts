@@ -1,6 +1,7 @@
 // Tablolar gerektikleri adımda buraya eklenir (SPEC.md, "Tablolar").
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import type { Gorunurluk } from "../etkinlik/kurallar.ts";
 import type { RenkAnahtari, SekilAnahtari } from "../tasarim/afis-sekilleri.tsx";
 
 const zaman = (ad: string) => timestamp(ad, { withTimezone: true });
@@ -128,10 +129,15 @@ export const event = pgTable(
     status: text("status").$type<"taslak" | "yayinda" | "iptal">().notNull().default("taslak"),
     // Her kayıtta bir artar. Eski sürümden başlayan form, yeni halin üzerine yazamaz.
     version: integer("version").notNull().default(1),
+    visibility: text("visibility").$type<Gorunurluk>().notNull().default("acik"),
+    // Linkli adresin rastgele kodu (etkinlik/islemler.ts). Yalnızca kulübün yetkilisine gösterilir.
+    // Etkinlik herkese açık yapılınca da kalır, dağıtılmış linkler normal sayfaya yönlendirilir.
+    linkCode: text("link_code").unique(),
   },
   (tablo) => [
     index("event_club_id_idx").on(tablo.clubId),
     check("event_ends_after_start", sql`${tablo.endsAt} > ${tablo.startsAt}`),
     check("event_capacity_min", sql`${tablo.capacity} >= 1`),
+    check("event_link_has_code", sql`${tablo.visibility} <> 'linkle' or ${tablo.linkCode} is not null`),
   ],
 );

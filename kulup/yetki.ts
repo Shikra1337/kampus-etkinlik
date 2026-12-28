@@ -4,7 +4,7 @@
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { etkinligiGetir } from "../etkinlik/islemler.ts";
+import { etkinligiGetir, linktekiEtkinlik } from "../etkinlik/islemler.ts";
 import { adOnayiYolu } from "../giris/donus.ts";
 import { oturumdakiKisi } from "../giris/oturum.ts";
 import { kisininKulupleri, yetkiliKulubu } from "./islemler.ts";
@@ -45,7 +45,7 @@ export const etkinlikYetkilisiGerekli = cache(async (etkinlikId: string) => {
   return { kisiId, etkinlik: bulunan };
 });
 
-/** Herkese açık etkinlik sayfası için. Yetkisiz kişi başkasının taslağında olmayan adresin yanıtını alır. */
+/** Etkinliğin normal sayfası için. Yetkisiz kişi taslakta ve linkli etkinlikte olmayan adresin yanıtını alır. */
 export const gorunenEtkinlik = cache(async (etkinlikId: string) => {
   // Ziyaretçide de veritabanına gidilir. Next bu sayfayı önceden hazırlamaya çalışmasın.
   await io();
@@ -53,7 +53,22 @@ export const gorunenEtkinlik = cache(async (etkinlikId: string) => {
   const etkinlik = await etkinligiGetir(etkinlikId, kisi?.id ?? null);
   if (!etkinlik) notFound();
   const adsiz = kisi?.ad === null;
-  if (adsiz && etkinlik.asama === "taslak") redirect(adOnayiYolu(etkinlikYolu(etkinlikId)));
+  // Bunları yalnızca yetkili görebildi, demek ki kişi yetkilidir.
+  if (adsiz && (etkinlik.asama === "taslak" || etkinlik.gorunurluk === "linkle")) redirect(adOnayiYolu(etkinlikYolu(etkinlikId)));
   // Adını onaylamamış yetkili, yayındaki etkinliği herkes gibi görür.
+  return { ...etkinlik, yetkili: etkinlik.yetkili && !adsiz };
+});
+
+/** Linkli etkinliğin kodlu sayfası için. Bilinmeyen kodla başkasının taslağının kodu aynı yanıtı verir. */
+export const linktenGorunen = cache(async (kod: string) => {
+  await io();
+  const kisi = await oturumdakiKisi();
+  const etkinlik = await linktekiEtkinlik(kod, kisi?.id ?? null);
+  if (!etkinlik) notFound();
+  // redirect geçicidir (307), permanentRedirect olamaz: etkinlik yeniden linkli yapılırsa aynı link burada açılmalıdır.
+  if (etkinlik.gorunurluk === "acik") redirect(etkinlikYolu(etkinlik.id));
+  const adsiz = kisi?.ad === null;
+  // Dönüş adresi bilerek normal adrestir, kod başka bir adrese yazılmaz.
+  if (adsiz && etkinlik.asama === "taslak") redirect(adOnayiYolu(etkinlikYolu(etkinlik.id)));
   return { ...etkinlik, yetkili: etkinlik.yetkili && !adsiz };
 });

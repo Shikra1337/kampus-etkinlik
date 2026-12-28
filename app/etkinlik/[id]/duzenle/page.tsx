@@ -28,7 +28,9 @@ export default async function EtkinlikDuzenleSayfasi({ params }: PageProps<"/etk
         <SayfaBasligi geri={{ yol: `/kulup/${etkinlik.kulup.id}`, ad: etkinlik.kulup.ad }}>
           {baslikYaz(etkinlik.asama)}
         </SayfaBasligi>
-        {etkinlik.asama === "yayinda" && <p>Etkinlik yayında. Kaydedince herkes yeni halini görür.</p>}
+        {etkinlik.asama === "yayinda" && (
+          <p>Etkinlik yayında. Kaydedince {etkinlik.gorunurluk === "linkle" ? "linki bilenler" : "herkes"} yeni halini görür.</p>
+        )}
       </div>
       {/* Next formu saklar. Sürüm değişince form da yenilenir, eski yazılar yeni sürümün üzerine gitmez. */}
       <EtkinlikFormu
@@ -43,6 +45,7 @@ export default async function EtkinlikDuzenleSayfasi({ params }: PageProps<"/etk
           kontenjan: String(etkinlik.kontenjan),
           sekil: etkinlik.sekil,
           renk: etkinlik.renk,
+          gorunurluk: etkinlik.gorunurluk,
         }}
         dugme="Kaydet"
       />
