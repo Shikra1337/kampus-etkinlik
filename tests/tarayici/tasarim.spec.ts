@@ -19,9 +19,10 @@ const tasanlar = (page: Page) =>
       const aralik = document.createRange();
       aralik.selectNodeContents(afis.querySelector("[data-yazi]")!);
       const yazilar = [...aralik.getClientRects()];
-      const parcalar = [...afis.querySelectorAll("svg :is(path, circle, ellipse, text)")].map((p) =>
-        p.getBoundingClientRect(),
-      );
+      // Biletin afişindeki geri oku yazıyla aynı alandadır, şeklin parçası değildir.
+      const parcalar = [...afis.querySelectorAll("svg :is(path, circle, ellipse, text)")]
+        .filter((p) => !p.closest("[data-yazi]"))
+        .map((p) => p.getBoundingClientRect());
       const kutu = afis.getBoundingClientRect();
       const biniyor = yazilar.some((y) =>
         parcalar.some(
@@ -149,13 +150,16 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   // Kaydolmuş kişinin gördüğü sayfalar. Buraya kadar düğme vardı.
   await expect(page.getByRole("button", { name: "Kaydol", exact: true })).toBeVisible();
   const { place, startsAt, endsAt } = taslak;
-  await t.db.insert(ticket).values({ eventId: taslak.id, userId: yonetici.id, holderName: "Uzunad".repeat(13), place, startsAt, endsAt });
+  const [bilet] = await t.db
+    .insert(ticket)
+    .values({ eventId: taslak.id, userId: yonetici.id, holderName: "Uzunad".repeat(13), place, startsAt, endsAt })
+    .returning();
   const linkCode = randomBytes(20).toString("hex");
   await t.db.update(event).set({ visibility: "linkle", linkCode }).where(eq(event.id, taslak.id));
-  for (const yol of [`/kulup/${id}`, `/etkinlik/${taslak.id}`, `/link/${linkCode}`]) {
+  for (const yol of [`/kulup/${id}`, `/etkinlik/${taslak.id}`, `/link/${linkCode}`, "/biletlerim", `/bilet/${bilet.id}`]) {
     await kontrol(yol);
     await expect(page.getByRole("heading", { name: taslak.title })).toBeVisible();
-    if (yol !== `/kulup/${id}`) await expect(page.getByText("Bu etkinliğe kaydoldun.")).toBeVisible();
+    if (/^\/(etkinlik|link)/.test(yol)) await expect(page.getByText("Bu etkinliğe kaydoldun.")).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
   }
 });

@@ -39,3 +39,29 @@ Buna yarış denir (İngilizcesi "race condition"). Tek başına denerken hiç g
 **Neden "yetkin yok" değil de "bulunamadı"?** "Yetkin yok" demek, orada bir şey olduğunu söylemektir.
 
 **Kilitle bağlantısı:** Yetki, link ve saat de kilit alındıktan sonra kontrol edilir. İstek sırada beklerken etkinlik iptal edilmiş ya da başlamış olabilir.
+
+## QR bilet (3.2)
+
+**QR nedir?** Bir yazının siyah beyaz karelerle çizilmiş halidir. Telefon kamerası kareleri okuyup yazıyı geri çıkarır. QR bir kilit ya da şifre değildir: gören herkes içindekini okuyabilir.
+
+**O zaman içine ne yazıyoruz?** Yalnızca uzun, rastgele bir yazı:
+
+`3f9a1c…` (40 karakter)
+
+Buna **token** denir. Vestiyer fişi gibi düşün: fişte adın yazmaz, yalnızca numara vardır. Numaranın kime ait olduğunu vestiyerdeki defter bilir. Bizde defter veritabanıdır. Biri QR'ı okusa da adını ya da e-postanı öğrenemez.
+
+**Neden 1, 2, 3 diye numara vermiyoruz?** Biletin 57 ise 58'in de olduğunu tahmin edersin ve onun QR'ını kendin çizersin. Rastgele token'da tahmin edilecek bir sıra yoktur. Olası token sayısı 49 basamaklıdır, deneyerek bulunamaz.
+
+**"Güvenli rastgele" ne demek?** Bilgisayarın sıradan rastgele sayıları (`Math.random`) bir formülden gelir, birkaçını gören sonrakini hesaplayabilir. Güvenli olanı (`node:crypto`) hesaplanamaz.
+
+**Kısa kod ne işe yarar?** Kamera çalışmazsa görevli `K7PM 4XRT` gibi 8 karakteri elle yazar. İçinde 0 ile O, 1 ile I ve L yoktur, çünkü birbirine karışırlar.
+
+**İki bilete aynı kısa kod çıkarsa?** Çok düşük ihtimal ama olabilir. Veritabanı aynı kodu ikinci kez kabul etmez, site de hata vermek yerine yeni bir kod dener.
+
+**Ekran görüntüsünü alan ne olur?** Girebilir: kapı yalnızca kodu görür, ilk okutan girer. Bu yüzden bilette "kimseyle paylaşma" yazar ve görevli adı kimlikle karşılaştırabilir.
+
+**Bileti kim açabilir?** Yalnızca sahibi. Sunucu "böyle bir bilet var mı?" diye değil, "**bu kişinin** böyle bir bileti var mı?" diye sorar. Kulüp yetkilisi ve yönetici de "bulunamadı" görür.
+
+**Gerçekten çalıştığını nasıl biliyoruz?** Test bilet sayfasını açar, ekran görüntüsünü alır ve QR'ı ayrı bir okuyucu programla okur. İçinden çıkan yazı veritabanındaki token'la aynı olmalıdır.
+
+Kod: `bilet/kodlar.ts` (kodları üretir), `app/bilet/qr-kod.tsx` (QR'ı çizer), `bilet/islemler.ts` (sahibini kontrol eder). Test: `tests/bilet.test.ts` ve `tests/tarayici/bilet.spec.ts`.

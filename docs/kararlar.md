@@ -96,6 +96,18 @@ Bedeli, bir etkinliğin işlemlerinin sıraya girmesidir. Kampüs ölçeğinde s
 **QR'da yalnızca rastgele token var.**
 QR'ı herkes okuyabilir. İçine ad ya da e-posta koysaydık ekran görüntüsünden bilgi sızardı.
 
+**QR bizim sunucumuzda çizilir (hazır bir QR sitesine çizdirilmez).**
+O siteye token'ı göndermek gerekirdi, token'ı gören içeri girebilir. Çizim için küçük bir paket (`uqr`) kullanılır.
+
+**Eski biletlerin kodunu veritabanı üretir, varsayılan olarak da kalır.**
+Migration çalışırken eski sürüm hâlâ kayıt alıyor ve yeni alanları bilmiyor. Varsayılan olmasaydı o kayıtlar hata verirdi. Yeni sürüm kodları kendisi üretir.
+
+**Başkasının biletinde yetkili ve yönetici de "bulunamadı" görür.**
+Kodu gören, bilet sahibi yerine girebilir. Kapıda bilet okutulur, yetkilinin bilet sayfasına ihtiyacı yoktur.
+
+**İptal edilen etkinliğin bileti, saati geçene kadar "Yaklaşan"da kalır.**
+E-posta bildirimi yok. Hemen "Geçmiş"e insin istemedik, kişi iptali fark etmeyebilirdi.
+
 **Bilet kayıt anındaki adı, yeri ve saati saklar.**
 Ad değişikliğiyle bilet devredilemez. Yer ya da saat uyarısı için ayrı bir değişiklik geçmişi tutmak gerekmez.
 

@@ -65,7 +65,15 @@ export function Afis({
   dugme,
   yol,
   buyuk = false,
-}: AfisBilgisi & { buyuk?: boolean }) {
+  geri,
+  altinaKart = false,
+}: AfisBilgisi & {
+  buyuk?: boolean;
+  /** Afişin üstünde duran geri düğmesi. */
+  geri?: ReactNode;
+  /** Alttaki kart afişin üstüne biner, ona boş yer bırakılır. */
+  altinaKart?: boolean;
+}) {
   // En uzun kelime satıra sığana kadar başlık küçülür. 13px'te de sığmazsa kelime bölünür.
   const enUzunKelime = Math.max(1, ...baslik.split(/\s+/).map((kelime) => [...kelime].length));
 
@@ -75,13 +83,14 @@ export function Afis({
       className="@container relative h-full overflow-hidden md:rounded-2xl"
       style={{ backgroundColor: RENKLER[renk].zemin, color: RENKLER[renk].yazi }}
     >
-      <div className={`flex h-full ${buyuk ? "min-h-52" : "min-h-35 md:min-h-60 md:flex-col"}`}>
+      <div className={`flex h-full ${altinaKart ? "pb-12" : ""} ${buyuk ? "min-h-52" : "min-h-35 md:min-h-60 md:flex-col"}`}>
         <div
           data-yazi
           className={`flex min-w-0 flex-1 flex-col items-start gap-1 py-5 pl-5 md:py-4 md:pl-4 ${
             buyuk ? "pr-2 [--alan:calc(55cqi-28px)]" : "pr-2 [--alan:calc(55cqi-28px)] md:flex-none md:pr-4 md:[--alan:calc(100cqi-32px)]"
           }`}
         >
+          {geri && <div className="mb-3">{geri}</div>}
           {ust && <p className="text-sm font-medium wrap-anywhere">{ust}</p>}
           <h2
             className={`w-full font-baslik leading-[1.08] font-bold wrap-anywhere text-[length:max(13px,min(var(--boy),calc(var(--alan)/(var(--harf)*0.82))))] ${enBuyukBoy(baslik, buyuk)}`}

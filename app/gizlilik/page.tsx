@@ -25,8 +25,8 @@ export default function GizlilikSayfasi() {
           ad soyad. Kapıda kimliğinle karşılaştırılabilir.
         </li>
         <li>
-          <strong>Etkinlik kayıtların:</strong> kaydolduğun etkinlikler ve biletteki adın. Yerini ayırmak
-          ve seni kapıda tanımak için kullanılır.
+          <strong>Etkinlik kayıtların:</strong> kaydolduğun etkinlikler, biletteki adın ve biletinin
+          rastgele kodu. Yerini ayırmak ve seni kapıda tanımak için kullanılır. QR kodunda adın yazmaz.
         </li>
         <li>
           <strong>Oturum:</strong> giriş zamanın, IP adresin ve tarayıcı bilgin. Oturumunu açık
