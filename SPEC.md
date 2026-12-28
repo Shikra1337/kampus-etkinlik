@@ -153,6 +153,7 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, lin
 | Link yenileme ve başka bir değişiklik | Önce işlenen geçerlidir. Diğeri uyarı görür ve güncel hale bakıp yeniden dener |
 | Kaldırma ve başka bir değişiklik | Etkinlik her durumda kaldırılmış kalır. Kaldırma sürüme bakmaz: değişiklik önceyse ardından yine kaldırılır, kaldırma önceyse değişiklik reddedilir |
 | Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
+| Son yere kayıt ve kontenjan düşürme | Önce işlenen geçerlidir. Kayıt önceyse kontenjan kayıtlı sayısının altına inmez, düşürme önceyse kişi "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
 | İlk okutma ve saat değişikliği | Önce işlenen geçerlidir. Okutma önceyse yetkili "Bu sırada ilk bilet okutuldu, saat artık değiştirilemez" görür |
@@ -237,6 +238,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 
 **Veritabanının da koruduğu kurallar:**
 - `ticket`: iptal edilmemiş biletlerde `(event_id, user_id)` tekildir.
+- Bileti olan etkinlik ve hesap doğrudan silinemez. Hesap silinirken önce biletteki ad ve hesap bağlantısı boşaltılır.
 - `event`: bitiş başlangıçtan sonradır, kontenjan en az 1'dir, linkli etkinliğin kodu vardır.
 - `ticket.user_id` ve `holder_name` boş olabilir, çünkü 6 ay sonra silinir.
 
@@ -262,6 +264,9 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Açıklamaya zararlı kod ya da link yazılır | Düz metin gösterim, uzunluk sınırı | 2.2: HTML ve link düz yazı olarak görünür |
 | Şekil ya da renk alanına SVG veya kod yazılır | Yalnızca listedeki anahtarlar kabul edilir | 2.1 ve 2.2: listede olmayan şekil ya da renk reddedilir |
 | Kontenjan aynı anda gelen isteklerle aşılır | Etkinlik satırı kilitlenir | 3.1: eşzamanlı kayıt testi |
+| Linkli etkinliğe linki olmayan biri istekle kaydolur | Kayıt isteği etkinliğin kimliğini değil linkin kodunu taşır, kod kilit alındıktan sonra kontrol edilir | 3.1: eski kodla ya da yalnızca kimlikle gelen istek "bulunamadı" alır |
+| Linkin kodu, kaydolmak için giriş yaparken başka siteye sızar | Dönüş adresi sunucuda saklanır, Google'a gönderilmez. Giriş ve ad onayı sayfaları adreslerini başka siteye iletmez | 3.1: Google'a giden istekte kod yoktur |
+| Yetkili ya da başka öğrenci kimlerin kaydolduğunu öğrenir | Sayfalara yalnızca kayıtlı sayısı ve kişinin kendi bileti gönderilir | 3.1: yetkiliye giden yanıtlarda ad ve e-posta yoktur |
 | Bir bilet iki kez kullanılır | Etkinlik ve bilet satırı kilitlenir | 4.1: eşzamanlı okutma testi |
 | QR ekran görüntüsü çalınır | Kod yenileme, tek kullanım, görevlinin ad kontrolü | 3.3: yenilenen eski kod geçersiz |
 | Bilet kodu tahmin edilir | Rastgele token ve kod, okutma yalnızca etkinliğin yetkilisine açık | 4.1: yetkisiz okutma reddedilir |
@@ -523,17 +528,17 @@ Demo aynı yapıyı kullanacak.
 - Yöneticilik hem sayfada hem işlemin içinde, sunucuda kontrol edilir. Yönetici olmayan "bulunamadı" görür.
 - Kaldırma önceki adımlardaki satır kilidini kullanır ama sürüme bakmaz. Baksaydı, o sırada kaydedilen bir düzenleme kaldırmayı durdururdu.
 
-- [ ] Test: yönetici sayfasında bütün kulüplerin yayınlanmış etkinlikleri görünür: linkli, iptal edilmiş ve bitmiş olanlar dahil; taslaklar görünmez.
-- [ ] Test: yönetici etkinliğin bilgilerini salt okunur görür; linkli etkinliğin kodu yöneticiye giden hiçbir yanıtta yoktur; taslağın yönetici adresi olmayan adresle aynı yanıtı verir.
-- [ ] Test: yalnızca yönetici kaldırabilir; kulüp yetkilisi, öğrenci ve ziyaretçi istekle de kaldıramaz; yöneticiliği geri alınan kişi açık sayfasından kaldıramaz.
-- [ ] Test: yönetici başkasının etkinliğini düzenleyemez.
-- [ ] Test: kaldırma onay sorar ve geri alınamayacağını yazar, vazgeçilirse bir şey değişmez; kimin ne zaman kaldırdığı kaydedilir, ikinci kaldırma bunu değiştirmez.
-- [ ] Test: kaldırılan etkinlik listede, normal adresinde ve linkinde açılmaz; sayfada, sekme başlığında ve link önizlemesinde olmayan adresten ayırt edilemez, kulübün yetkilisi için de.
-- [ ] Test: kulüp sayfasında adı ve "Yönetici tarafından kaldırıldı" yazısı kalır, linki ve düğmesi yoktur.
-- [ ] Test: kaldırılan etkinlik istekle de düzenlenemez, iptal edilemez, silinemez ve linki yenilenemez.
-- [ ] Test: aynı anda gelen kaldırma ve düzenlemede etkinlik, hangisi önce işlenirse işlensin kaldırılmış kalır; iptal ve link yenilemede de öyle.
-- [ ] Kanıt: yönetici sayfası, etkinliğin yönetici sayfası, onay penceresi ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: bir etkinliği kaldırır, adresini gizli sekmede denersin.
+- [x] Test: yönetici sayfasında bütün kulüplerin yayınlanmış etkinlikleri görünür: linkli, iptal edilmiş ve bitmiş olanlar dahil; taslaklar görünmez.
+- [x] Test: yönetici etkinliğin bilgilerini salt okunur görür; linkli etkinliğin kodu yöneticiye giden hiçbir yanıtta yoktur; taslağın yönetici adresi olmayan adresle aynı yanıtı verir.
+- [x] Test: yalnızca yönetici kaldırabilir; kulüp yetkilisi, öğrenci ve ziyaretçi istekle de kaldıramaz; yöneticiliği geri alınan kişi açık sayfasından kaldıramaz.
+- [x] Test: yönetici başkasının etkinliğini düzenleyemez.
+- [x] Test: kaldırma onay sorar ve geri alınamayacağını yazar, vazgeçilirse bir şey değişmez; kimin ne zaman kaldırdığı kaydedilir, ikinci kaldırma bunu değiştirmez.
+- [x] Test: kaldırılan etkinlik listede, normal adresinde ve linkinde açılmaz; sayfada, sekme başlığında ve link önizlemesinde olmayan adresten ayırt edilemez, kulübün yetkilisi için de.
+- [x] Test: kulüp sayfasında adı ve "Yönetici tarafından kaldırıldı" yazısı kalır, linki ve düğmesi yoktur.
+- [x] Test: kaldırılan etkinlik istekle de düzenlenemez, iptal edilemez, silinemez ve linki yenilenemez.
+- [x] Test: aynı anda gelen kaldırma ve düzenlemede etkinlik, hangisi önce işlenirse işlensin kaldırılmış kalır; iptal ve link yenilemede de öyle.
+- [x] Kanıt: yönetici sayfası, etkinliğin yönetici sayfası, onay penceresi ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: bir etkinliği kaldırır, adresini gizli sekmede denersin.
 
 Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okutulmaması 4.1'de test edilir.
 
@@ -542,16 +547,42 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 #### 3.1 Kayıt ve kontenjan
 > Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
 
-`docs/ogrendiklerim.md` açılır; son yer yarışı ve yetki kontrolü kısa ve basit anlatılır. Yarışı gösteren tıklanabilir basit bir HTML sayfası `docs/` içine konur, siteye eklenmez.
+**Kayıt**
+- Etkinlik satırı kilitlenir. Etkinlik dolu mu, başladı mı, hâlâ açık mı soruları kilit alındıktan sonra sorulur.
+- Dolu sayısı iptal edilmemiş biletlerden sayılır, ayrı bir sayaç tutulmaz.
+- Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olmasını veritabanı da korur.
+- Biletteki ad, yer ve saatler kayıt anında saklanır. 3.3'teki uyarı buna dayanır.
+- Linkli etkinliğe yalnızca geçerli linkten kaydolunur. Eski linki ya da yalnızca etkinliğin kimliğini bilen kişi istekle de kaydolamaz. Kulübün yetkilisi de kendi sayfasından, linkin koduyla kaydolur.
+- Kayıt, etkinliğin sürümünü artırmaz. Artırsaydı her kayıtta yetkilinin açık düzenleme formu "başka yerde değiştirilmiş" derdi.
 
-- [ ] Test: 1 yer kalmışken aynı anda gelen 20 farklı kişiden yalnızca biri kaydolur.
-- [ ] Test: aynı kişinin aynı anda gelen iki isteği tek bilet üretir.
+**Ekran**
+- Girişsiz kişi "Kaydol"a basınca giriş ve ad onayından sonra aynı etkinliğe döner. Kendiliğinden kaydolmaz: önce biletin hangi adla kesileceğini görür, düğmeye yeniden basar.
+- Kaydolan kişi düğme yerine kaydını ve biletteki adını görür. Bilet sayfası 3.2'de gelir, o zamana kadar yerine link ya da düğme konmaz.
+- Listede ve etkinlik sayfasında "12 yer kaldı" ya da "Doldu" yazar. Başlayan etkinlikte bunun yerine "Başladı" yazar. Liste, yerleri etkinlik başına ayrı sorgu atmadan sayar.
+- Listenin büyük afişindeki "Kaydol" etkinliğin sayfasına götürür, kayıt orada yapılır.
+- Yetkili kulüp sayfasında yalnızca "38 / 50 kişi kayıtlı" yazısını görür, adları görmez.
+
+**Dokümanlar**
+- `docs/ogrendiklerim.md` açılır; son yer yarışı ve yetki kontrolü kısa ve basit anlatılır.
+- Yarışı gösteren tıklanabilir HTML sayfası `docs/` içine konur, siteye eklenmez. "Kilitsiz" ve "Kilitli" düğmeleri, 1 yer varken ne olduğunu adım adım gösterir.
+
+- [ ] Test: 1 yer kalmışken aynı anda ve ayrı bağlantılardan gelen 20 farklı kişiden yalnızca biri kaydolur.
+- [ ] Kanıt: satır kilidi geçici olarak kaldırılınca bu test kalır, geri konunca geçer.
+- [ ] Test: aynı kişinin aynı anda gelen iki isteği tek bilet üretir; ikinci bileti veritabanı da kabul etmez.
+- [ ] Test: son yere kayıt ve kontenjan düşürme aynı anda gelince yalnızca önce işlenen yapılır.
+- [ ] Test: istek kilidi beklerken etkinlik başlar, iptal edilir, kaldırılır, dolar ya da linki yenilenirse kayıt yapılmaz.
 - [ ] Test: taslak, iptal edilmiş, kaldırılmış, başlamış ya da dolu etkinliğe kaydolunamaz.
-- [ ] Test: kontenjan kayıtlı sayının altına düşürülemez; giriş sonrası aynı etkinliğe dönülür.
+- [ ] Test: linkli etkinliğe eski kodla ya da yalnızca kimlikle istekle de kaydolunamaz.
+- [ ] Test: kontenjan kayıtlı sayının altına düşürülemez; kayıt, açık düzenleme formunu bozmaz.
+- [ ] Test: bilet kayıt anındaki adı, yeri ve saatleri saklar.
+- [ ] Test: giriş ve ad onayından sonra aynı etkinliğe dönülür; linkin kodu Google'a gitmez.
+- [ ] Test: kaydolan kişi biletteki adını görür; liste kalan yerleri tek sorguyla sayar.
+- [ ] Test: yetkiliye giden yanıtlarda kayıtlı sayısı vardır, kaydolanların adı ve e-postası yoktur.
+- [ ] Kanıt: liste, etkinlik sayfası (kayıttan önce, sonra ve doluyken) ve kulüp sayfasının telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: 1 kişilik etkinliği doldurur, ikinci hesapla "doldu" yazısını görürsün; HTML sayfasını denersin.
 
 #### 3.2 QR bilet
-`docs/ogrendiklerim.md` dosyasına QR bilet notu eklenir.
+`docs/ogrendiklerim.md` dosyasına QR bilet notu eklenir. 3.1'den beri kesilmiş biletlere de QR ve kısa kod, migration'da verilir.
 
 - [ ] Test: başkasının bilet adresi "bulunamadı" verir.
 - [ ] Test: QR yalnızca token içerir; kısa kodda karışan karakter yoktur.

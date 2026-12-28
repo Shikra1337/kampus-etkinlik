@@ -55,7 +55,7 @@ test("etkinlik yayınlanır, düzenlenir ve iptal edilir; hepsi listede hemen g�
     await expect(page.getByText("…", { exact: true }).filter({ visible: true })).toHaveCount(0);
   };
   await listeyeGit();
-  await expect(afis(page, ad)).toContainText("50 yer");
+  await expect(afis(page, ad)).toContainText("50 yer kaldı");
   await anaSayfa(ziyaretci);
   await expect(afis(ziyaretci, ad)).toContainText("14 Mart, 19.00");
   await afis(ziyaretci, ad).click({ position: { x: 5, y: 5 } });
@@ -64,10 +64,11 @@ test("etkinlik yayınlanır, düzenlenir ve iptal edilir; hepsi listede hemen g�
   await expect(ziyaretci).toHaveTitle(`${ad} | Kampüs Etkinlik`);
   await expect(ziyaretci.getByText("14 Mart 2100 Pazar, 19.00")).toBeVisible();
   await expect(ziyaretci.getByText("50 kişi", { exact: true })).toBeVisible();
-  // Kayıt 3.1'de gelir. Ziyaretçide yetkilinin düğmeleri de yoktur.
+  await expect(ziyaretci.getByText("50 yer kaldı", { exact: true }).filter({ visible: true })).toBeVisible();
+  // Ziyaretçide yetkilinin düğmeleri yoktur, "Kaydol" da girişe götüren bir linktir.
+  await expect(link(ziyaretci, "Kaydol")).toBeVisible();
   await expect(ziyaretci.locator("main button")).toHaveCount(0);
   await expect(ziyaretci.locator('a[href*="duzenle"]')).toHaveCount(0);
-  await expect(ziyaretci.getByText(/kaldı|Kaydol/)).toHaveCount(0);
   await link(ziyaretci, "Ana sayfa").click();
   await expect(sayfaBasligi(ziyaretci, "Bu hafta ne var?")).toBeVisible();
 
@@ -79,7 +80,7 @@ test("etkinlik yayınlanır, düzenlenir ve iptal edilir; hepsi listede hemen g�
   await dugme(page, "Kaydet").click();
   await expect(sayfaBasligi(page, "Etkinlik")).toBeVisible();
   await listeyeGit();
-  await expect(afis(page, ad)).toContainText("75 yer");
+  await expect(afis(page, ad)).toContainText("75 yer kaldı");
   await anaSayfa(ziyaretci);
   await expect(afis(ziyaretci, ad)).toContainText("14 Mart, 18.30");
 
@@ -221,7 +222,7 @@ test("yetkisi kaldırılan kişi açık sayfasından yayınlayamaz ve iptal edem
     await yetkiyiKaldir(t, kayit.clubId, kisi.id);
     await dugme(page, ad).click();
     await expect(sonra).toBeVisible();
-    await expect(page.locator("main button")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Yayınla|İptal et|Sil)/ })).toHaveCount(0);
     expect(await taslakBul(t, kayit.id)).toEqual(kayit);
   }
 });

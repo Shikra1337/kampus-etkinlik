@@ -74,6 +74,18 @@ Taslağı zaten yalnızca kulüp görür, kaldırılacak bir şey yoktur. Kaldı
 **Yarışlar veritabanı kilidiyle çözülür (yalnızca uygulama kodunda kontrol edilmez).**
 Vercel'de aynı anda birden fazla sunucu kopyası çalışabilir ve hepsi "1 yer var" görebilir. Ortak nokta veritabanıdır: etkinlik satırını kilitleyen ilk istek işini bitirir, ikincisi güncel sayıyı görür.
 
+**Dolu yerler biletlerden sayılır (ayrı bir sayaç tutulmaz).**
+Sayaç, bir yerde güncellenmesi unutulursa gerçek bilet sayısından farklı kalırdı. Bedeli: liste açılırken biletler sayılır, ama hepsi tek sorguda.
+
+**Kayıt, etkinliğin sürüm numarasını artırmaz.**
+Sürüm, etkinliğin bilgileri değişti mi sorusuna cevap verir. Her kayıtta artsaydı kayıtlar açıkken yetkili formu neredeyse hiç kaydedemezdi.
+
+**Girişten dönen kişi kendiliğinden kaydolmaz.**
+Bilet, onaylanan adla kesilir ve sonradan değişmez. Kişi önce bu adı görür, sonra düğmeye basar. Bedeli: bir dokunuş fazla.
+
+**Bileti olan hesap ve etkinlik veritabanından doğrudan silinemez.**
+Bilet hesapla birlikte silinseydi dolu sayısı sessizce azalırdı. Hesap silinirken önce biletteki ad ve hesap bağlantısı boşaltılır, yer dolu kalır.
+
 **Kilit sırası hep aynıdır: önce etkinlik, sonra bilet.**
 Farklı sırayla kilitleyen iki işlem birbirini sonsuza kadar bekleyebilir (deadlock).
 Bedeli, bir etkinliğin işlemlerinin sıraya girmesidir. Kampüs ölçeğinde sorun değildir.
@@ -103,6 +115,12 @@ Etkinliğin kendi numarasını kullansaydık link yenilenemezdi. Kod ayrı oldu�
 
 **Yetkili etkinliği normal adresinden yönetir (linkinden değil).**
 Kod böylece yalnızca paylaşılan linkte durur. Yönetirken adres çubuğunda görünen adres yanlışlıkla paylaşılırsa kimseye açılmaz.
+
+**Linkli etkinliğe kayıt, etkinliğin numarasıyla değil linkin koduyla yapılır.**
+Numara gizli sayılmaz. Kod istenince link yenilendiği anda eski linkle kayıt da biter. Yetkili için de kural aynıdır, onun sayfası kodu zaten bilir.
+
+**Giriş ve ad onayı sayfaları `same-origin` kullanır (linkli sayfadaki gibi `no-referrer` değil).**
+Dönüş adresinde linkin kodu olabilir, ikisi de onu başka siteye iletmez. `no-referrer` ise formu hangi sitenin gönderdiğini de gizler, Next bu yüzden girişi reddederdi.
 
 **Herkese açık yapılan etkinliğin kodu silinmez.**
 Dağıtılmış linkler normal sayfaya yönlendirilir. Yönlendirme geçicidir: kalıcı olsaydı tarayıcı onu saklar, etkinlik yeniden linkli olunca kişiyi kapalı adrese götürürdü.

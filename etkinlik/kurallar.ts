@@ -10,6 +10,12 @@ export const EN_COK_KONTENJAN = 1000;
 /** `linkle`: listede yoktur, yalnızca kodlu adresinden açılır (SPEC.md, "Linkli etkinlik"). */
 export type Gorunurluk = "acik" | "linkle";
 
+/** Etkinliğe nereden gelindiği: normal adresinden kimliğiyle ya da linkinden koduyla. */
+export type EtkinlikAdresi = { id: string } | { kod: string };
+
+export const etkinlikYolu = (adres: EtkinlikAdresi) =>
+  "kod" in adres ? `/link/${encodeURIComponent(adres.kod)}` : `/etkinlik/${encodeURIComponent(adres.id)}`;
+
 /** Formdaki hali: hepsi yazıdır, saatler Türkiye saatidir. */
 export type EtkinlikFormu = {
   baslik: string;
@@ -57,6 +63,18 @@ export const iptalEdilebilir = (asama: Asama) => asama === "yayinda" || asama ==
 
 /** İptal edilen etkinliğin linki yenilenmez: linki bilenler iptali görebilsin. */
 export const linkYenilenebilir = (asama: Asama) => duzenlenebilir(asama) || iptalEdilebilir(asama);
+
+type YerBilgisi = { asama: Asama; kontenjan: number; kayitli: number };
+
+/** Kayıt etkinlik başlayana kadar ve yer varken açıktır. */
+export const kaydaAcik = ({ asama, kontenjan, kayitli }: YerBilgisi) => asama === "yayinda" && kayitli < kontenjan;
+
+/** Herkesin gördüğü yer bilgisi. Başlayan etkinliğe kaydolunamaz, bu yüzden kalan yer yazılmaz. */
+export function yerYazisi(etkinlik: YerBilgisi): string | undefined {
+  if (etkinlik.asama === "basladi") return "Başladı";
+  if (etkinlik.asama !== "yayinda") return undefined;
+  return kaydaAcik(etkinlik) ? `${etkinlik.kontenjan - etkinlik.kayitli} yer kaldı` : "Doldu";
+}
 
 export type EtkinlikHatalari = Partial<Record<keyof EtkinlikFormu, string>>;
 

@@ -25,6 +25,10 @@ export default function GizlilikSayfasi() {
           ad soyad. Kapıda kimliğinle karşılaştırılabilir.
         </li>
         <li>
+          <strong>Etkinlik kayıtların:</strong> kaydolduğun etkinlikler ve biletteki adın. Yerini ayırmak
+          ve seni kapıda tanımak için kullanılır.
+        </li>
+        <li>
           <strong>Oturum:</strong> giriş zamanın, IP adresin ve tarayıcı bilgin. Oturumunu açık
           tutmak ve kötüye kullanımı fark etmek için kullanılır.
         </li>
@@ -47,6 +51,7 @@ export default function GizlilikSayfasi() {
       <h2>Ne kadar süre tutulur?</h2>
       <ul>
         <li>Hesabın, sen silinmesini isteyene kadar ya da 1 yıl giriş yapmayana kadar tutulur.</li>
+        <li>Etkinlik kayıtların, sen silinmesini isteyene kadar tutulur.</li>
         <li>Oturum kaydı çıkış yapınca silinir. Çıkış yapmazsan oturum 30 gün sonra geçersiz olur.</li>
       </ul>
 

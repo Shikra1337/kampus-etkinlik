@@ -8,15 +8,18 @@ type Etkinlik = {
   baslik: string;
   baslangic: Date;
   kontenjan: number;
+  kayitli: number;
   sekil: SekilAnahtari;
   renk: RenkAnahtari;
   asama: Asama;
   gorunurluk: Gorunurluk;
 };
 
-/** Kulüp ve yönetici sayfasındaki afiş. Altında etkinliğin durumu ve linkli olduğu yazar. */
+const DURUM: Partial<Record<Asama, string>> = { basladi: "Başladı", bitti: "Sona erdi" };
+
+/** Kulüp ve yönetici sayfasındaki afiş. Altında kayıtlı sayısı, etkinliğin durumu ve linkli olduğu yazar. */
 export function etkinlikAfisi(etkinlik: Etkinlik, kulup?: string) {
-  const { id, baslik, kontenjan, sekil, renk, asama, gorunurluk } = etkinlik;
+  const { id, baslik, kontenjan, kayitli, sekil, renk, asama, gorunurluk } = etkinlik;
   const baslangic = turkiyeSaati(etkinlik.baslangic);
   return {
     anahtar: id,
@@ -28,11 +31,9 @@ export function etkinlikAfisi(etkinlik: Etkinlik, kulup?: string) {
     alt: (
       <span className="flex flex-col items-start">
         {kulup && <span>{kulup}</span>}
-        {asama === "iptal" ? (
-          <span className={IPTAL_ETIKETI}>İptal edildi</span>
-        ) : (
-          ({ bitti: "Sona erdi", basladi: "Başladı" }[asama as string] ?? `${kontenjan} yer`)
-        )}
+        {DURUM[asama] && <span>{DURUM[asama]}</span>}
+        <span>{asama === "taslak" ? `${kontenjan} yer` : `${kayitli} / ${kontenjan} kişi kayıtlı`}</span>
+        {asama === "iptal" && <span className={IPTAL_ETIKETI}>İptal edildi</span>}
         {gorunurluk === "linkle" && <span className={LINKLI_ETIKETI}>Yalnızca linkle</span>}
       </span>
     ),

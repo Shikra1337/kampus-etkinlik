@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   headers: () => [
+    // Linkli etkinliğe kaydolan kişi giriş yaparken kod dönüş adresinde durur. Google'a iletilmez, arama motoruna
+    // girmez. "no-referrer" olamaz: tarayıcı formu kimin gönderdiğini de gizler, Next o zaman girişi reddeder.
+    ...["/giris", "/ad-onayi"].map((source) => ({
+      source,
+      headers: [
+        { key: "Referrer-Policy", value: "same-origin" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    })),
     {
       // Linkli etkinliğin adresi gizlidir: arama motoruna girmez, geçilen siteye iletilmez.
       source: "/link/:kod*",

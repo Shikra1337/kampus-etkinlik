@@ -2,10 +2,18 @@
 // Etkinliğin kulübü çağırandan alınmaz, veritabanındaki etkinlikten okunur.
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "../db/index.ts";
-import { club, clubMember, event, user } from "../db/schema.ts";
+import { club, clubMember, event, ticket, user } from "../db/schema.ts";
 import { KULUP, kulupYetkilisiMi, yetkiliKulubu } from "../kulup/islemler.ts";
-import { asamaBul, iptalEdilebilir, linkYenilenebilir, type Asama, type EtkinlikBilgisi } from "./kurallar.ts";
+import {
+  asamaBul,
+  iptalEdilebilir,
+  linkYenilenebilir,
+  type Asama,
+  type EtkinlikAdresi,
+  type EtkinlikBilgisi,
+} from "./kurallar.ts";
 import { haftaninSonu } from "./zaman.ts";
 
 const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk, gorunurluk }: EtkinlikBilgisi) => ({
@@ -23,6 +31,9 @@ const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, re
 /** 160 bit. Harf ve rakamdan oluşur, mesajlaşma uygulamaları linkin sonunu kesmez. */
 const yeniLinkKodu = () => randomBytes(20).toString("hex");
 
+/** Etkinlikte yer tutan biletler. Kayıtlı sayısı hep bunlardan sayılır, ayrı bir sayaç tutulmaz. */
+const yerTutan = (etkinlikId: string | typeof event.id) => and(eq(ticket.eventId, etkinlikId), ne(ticket.status, "iptal"));
+
 const ETKINLIK = {
   id: event.id,
   baslik: event.title,
@@ -36,13 +47,21 @@ const ETKINLIK = {
   durum: event.status,
   surum: event.version,
   gorunurluk: event.visibility,
+  // Etkinliklerle aynı sorguda sayılır, liste uzasa da veritabanına bir kez gidilir.
+  kayitli: sql<number>`(select count(*) from ${ticket} where ${yerTutan(event.id)})`.mapWith(Number),
 };
+
+const kendiBileti = alias(ticket, "kendi_bileti");
+/** Kişinin iptal edilmemiş bileti. En fazla bir tane olduğu için etkinlik sonuçta iki kez çıkmaz. */
+const bileti = (kisiId: string | null) =>
+  and(eq(kendiBileti.eventId, event.id), eq(kendiBileti.userId, kisiId ?? ""), ne(kendiBileti.status, "iptal"));
 
 type Kayit = { durum: "taslak" | "yayinda" | "iptal"; baslangic: Date; bitis: Date };
 const asamali = <T extends Kayit>(etkinlik: T, simdi = new Date()) => ({ ...etkinlik, asama: asamaBul(etkinlik, simdi) });
 
 /** Adresler herkese açık. Kimlik olamayacak bir yazı veritabanına hiç sorulmaz. */
 const kimlikMi = (yazi: string) => /^[\da-f-]{36}$/.test(yazi);
+const kodMu = (yazi: string) => /^[\da-f]{40}$/.test(yazi);
 
 const YETKILI = isNotNull(clubMember.userId);
 /** Yöneticinin kaldırdığı etkinlik, kulübün yetkilisine de olmayan etkinlik gibi davranır. */
@@ -56,10 +75,13 @@ async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
       yetkili: sql<boolean>`${YETKILI}`,
       // Kod yetkili olmayan kişinin sayfasına hiç ulaşmaz.
       linkKodu: sql<string | null>`case when ${YETKILI} and ${event.visibility} = 'linkle' then ${event.linkCode} end`,
+      // Yalnızca kişinin kendi biletindeki ad. Kaydolmadıysa null'dır.
+      biletAdi: kendiBileti.holderName,
     })
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
     .leftJoin(clubMember, and(eq(clubMember.clubId, event.clubId), eq(clubMember.userId, kisiId ?? "")))
+    .leftJoin(kendiBileti, bileti(kisiId))
     .where(and(kosul, KALDIRILMAMIS));
   return etkinlik ? asamali(etkinlik) : null;
 }
@@ -79,18 +101,23 @@ export async function etkinligiGetir(etkinlikId: string, kisiId: string | null) 
  * Etkinlik sonradan herkese açık yapılmış olabilir, çağıran `gorunurluk`a bakar.
  */
 export async function linktekiEtkinlik(kod: string, kisiId: string | null) {
-  if (!/^[\da-f]{40}$/.test(kod)) return null;
+  if (!kodMu(kod)) return null;
   return gorulebilen(and(eq(event.linkCode, kod), or(ne(event.status, "taslak"), YETKILI)), kisiId);
 }
 
-/** Ana sayfadaki liste: yayında olan, bitmemiş ve herkese açık etkinlikler, en yakın tarihli önce. */
-export async function yayindakileriGetir(simdi = new Date()) {
-  const etkinlikler = await getDb()
-    .select({ ...ETKINLIK, kulup: KULUP })
+/**
+ * Ana sayfadaki liste: yayında olan, bitmemiş ve herkese açık etkinlikler, en yakın tarihli önce.
+ * Kişi verilirse kaydoldukları da işaretlenir.
+ */
+export async function yayindakileriGetir(simdi = new Date(), kisiId: string | null = null) {
+  const satirlar = await getDb()
+    .select({ ...ETKINLIK, kulup: KULUP, kaydoldu: sql<boolean>`${kendiBileti.id} is not null` })
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
+    .leftJoin(kendiBileti, bileti(kisiId))
     .where(and(eq(event.status, "yayinda"), eq(event.visibility, "acik"), gt(event.endsAt, simdi), KALDIRILMAMIS))
     .orderBy(asc(event.startsAt), asc(event.id));
+  const etkinlikler = satirlar.map((satir) => asamali(satir, simdi));
   const sinir = haftaninSonu(simdi);
   return {
     buHafta: etkinlikler.filter((e) => e.baslangic < sinir),
@@ -171,27 +198,34 @@ export async function taslakEkle(kulupId: string, kisiId: string, bilgi: Etkinli
 
 type Islem = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type Satir = typeof event.$inferSelect;
+type Yapilacak<T> = (tx: Islem, etkinlik: Satir, asama: Asama, simdi: Date) => Promise<T>;
 
 /**
  * SPEC.md, "Aynı anda gelen istekler": önce etkinlik satırı kilitlenir, kurallar kilitten sonra kontrol edilir.
  * Kilit beklenirken etkinlik başlamış ya da bitmiş olabilir, bu yüzden `simdi` de kilitten sonra okunur.
- * Etkinlik yoksa, kaldırıldıysa ya da kişi yetkili değilse `yap` çalışmaz ve "yok" döner.
- * Yetkili, aksi söylenmedikçe etkinliğin kulübünün yetkilisidir.
+ * Etkinlik yoksa, kaldırıldıysa ya da kişiye izin yoksa `yap` çalışmaz ve "yok" döner.
  */
-function etkinligiKilitle<T>(
-  etkinlikId: string,
-  kisiId: string,
-  yap: (tx: Islem, etkinlik: Satir, asama: Asama, simdi: Date) => Promise<T>,
-  yetkiliMi = (tx: Islem, etkinlik: Satir) => kulupYetkilisiMi(etkinlik.clubId, kisiId, tx),
+function kilitle<T>(
+  hangisi: SQL,
+  izinVarMi: (tx: Islem, etkinlik: Satir) => boolean | Promise<boolean>,
+  yap: Yapilacak<T>,
 ): Promise<T | "yok"> {
   return getDb().transaction(async (tx) => {
-    const [etkinlik] = await tx.select().from(event).where(eq(event.id, etkinlikId)).for("update");
-    if (!etkinlik || etkinlik.removedAt || !(await yetkiliMi(tx, etkinlik))) return "yok";
+    const [etkinlik] = await tx.select().from(event).where(hangisi).for("update");
+    if (!etkinlik || etkinlik.removedAt || !(await izinVarMi(tx, etkinlik))) return "yok";
     const simdi = new Date();
     const { status: durum, startsAt: baslangic, endsAt: bitis } = etkinlik;
     return yap(tx, etkinlik, asamaBul({ durum, baslangic, bitis }, simdi), simdi);
   });
 }
+
+/** Etkinliği yöneten işlemler için. Yetkili, aksi söylenmedikçe etkinliğin kulübünün yetkilisidir. */
+const etkinligiKilitle = <T>(
+  etkinlikId: string,
+  kisiId: string,
+  yap: Yapilacak<T>,
+  yetkiliMi = (tx: Islem, etkinlik: Satir) => kulupYetkilisiMi(etkinlik.clubId, kisiId, tx),
+) => kilitle(eq(event.id, etkinlikId), yetkiliMi, yap);
 
 const yaz = (tx: Islem, id: string, degisen: Partial<typeof event.$inferInsert>) =>
   tx
@@ -201,12 +235,17 @@ const yaz = (tx: Islem, id: string, degisen: Partial<typeof event.$inferInsert>)
 
 // Aşağıdaki `surum`, kişinin ekranda gördüğü sürümdür. Etkinlik o arada değiştiyse işlem yapılmaz, "degisti" döner.
 
-/** Taslağı ya da başlamamış etkinliği düzeltir. Başka aşamadaysa o aşamayı, yeni başlangıç geçmişteyse "gecmis" döner. */
+/**
+ * Taslağı ya da başlamamış etkinliği düzeltir. Başka aşamadaysa o aşamayı, yeni başlangıç geçmişteyse "gecmis" döner.
+ * Kontenjan kayıtlı sayısının altına inecekse kaydetmez, kayıtlı sayısını döner.
+ */
 export async function etkinlikDuzelt(etkinlikId: string, kisiId: string, surum: number, bilgi: EtkinlikBilgisi) {
   return etkinligiKilitle(etkinlikId, kisiId, async (tx, etkinlik, asama, simdi) => {
     if (asama === "basladi" || asama === "bitti" || asama === "iptal") return asama;
     if (etkinlik.version !== surum) return "degisti";
     if (bilgi.baslangic <= simdi) return "gecmis";
+    const kayitli = await tx.$count(ticket, yerTutan(etkinlik.id));
+    if (bilgi.kontenjan < kayitli) return { kayitli };
     // Daha önce linkli olduysa eski kodu geçerli kalır, dağıtılmış linkler yeniden çalışır.
     const linkCode = etkinlik.linkCode ?? (bilgi.gorunurluk === "linkle" ? yeniLinkKodu() : null);
     await yaz(tx, etkinlik.id, { ...alanlar(bilgi), linkCode });
@@ -267,5 +306,36 @@ export async function etkinlikKaldir(etkinlikId: string, yoneticiId: string) {
       return "tamam";
     },
     async (tx) => (await tx.$count(user, yoneticiMi(yoneticiId))) > 0,
+  );
+}
+
+/**
+ * Kişiye bilet verir. Biletteki ad, yer ve saatler kayıt anındaki halleridir.
+ * Linkli etkinlikte kimlik yetmez, şu an geçerli olan kod gerekir. Link kilit beklenirken yenilendiyse
+ * PostgreSQL koşula güncel satırla yeniden bakar ve etkinliği bulmaz.
+ * Etkinlik satırı değişmez, sürümü de artmaz: yoksa her kayıt, yetkilinin açık düzenleme formunu geçersiz kılardı.
+ * Kayıt kapandıysa etkinliğin aşamasını, kişi zaten kayıtlıysa "kayitli", yer yoksa "dolu" döner.
+ */
+export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: string }) {
+  const linkten = "kod" in adres;
+  if (linkten ? !kodMu(adres.kod) : !kimlikMi(adres.id)) return "yok";
+  return kilitle(
+    linkten ? eq(event.linkCode, adres.kod) : eq(event.id, adres.id),
+    (_tx, { status, visibility }) => status !== "taslak" && (linkten || visibility === "acik"),
+    async (tx, etkinlik, asama) => {
+      if (asama !== "yayinda") return asama;
+      const yerTutanlar = yerTutan(etkinlik.id);
+      if ((await tx.$count(ticket, and(yerTutanlar, eq(ticket.userId, kisi.id)))) > 0) return "kayitli";
+      if ((await tx.$count(ticket, yerTutanlar)) >= etkinlik.capacity) return "dolu";
+      await tx.insert(ticket).values({
+        eventId: etkinlik.id,
+        userId: kisi.id,
+        holderName: kisi.ad,
+        place: etkinlik.place,
+        startsAt: etkinlik.startsAt,
+        endsAt: etkinlik.endsAt,
+      });
+      return "tamam";
+    },
   );
 }

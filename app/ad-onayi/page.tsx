@@ -9,7 +9,9 @@ import { adOnayla } from "../ad-eylemleri.ts";
 import { AdFormu } from "../ad-formu.tsx";
 import { cikisYap } from "../giris/eylemler.ts";
 
-export const metadata: Metadata = { title: "Adını onayla | Kampüs Etkinlik" };
+// Dönüş adresinde linkli etkinliğin kodu olabilir. Aynı kural next.config.ts'te başlık olarak da vardır, buradaki
+// site içinden geçilince de geçerlidir.
+export const metadata: Metadata = { title: "Adını onayla | Kampüs Etkinlik", referrer: "same-origin" };
 
 // Sayfanın tamamı oturuma bağlı, bu yüzden önceden hazırlanacak bir parçası yok.
 export const instant = false;

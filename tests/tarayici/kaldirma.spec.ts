@@ -38,7 +38,7 @@ test("yönetici bütün kulüplerin yayınlanmış etkinliklerini listeler ve sa
   const suAn = bolum(page, "Yayındaki etkinlikler");
   const gecmis = bolum(page, "Geçmiş ve iptal edilen etkinlikler");
   for (const [grup, etkinlik, yazilar] of [
-    [suAn, acik, [a.name, "50 yer"]],
+    [suAn, acik, [a.name, "0 / 50 kişi kayıtlı"]],
     [suAn, gizli, [b.name, "Yalnızca linkle"]],
     [gecmis, iptalli, [a.name, "İptal edildi"]],
     [gecmis, biten, [b.name, "Sona erdi"]],
@@ -136,7 +136,7 @@ test("kaldırma onay sorar; etkinlik listeden ve adresinden kalkar, kulüp sayfa
   await expect(kaldirilanlar.locator("h2")).toHaveText(["Kaldırılanlar", title]);
   await expect(afis(yetkiliSayfasi, title)).toContainText("Yönetici tarafından kaldırıldı");
   await expect(kaldirilanlar.locator("a, button")).toHaveCount(0);
-  await expect(kaldirilanlar).not.toContainText(/14 Mart|50 yer/);
+  await expect(kaldirilanlar).not.toContainText(/14 Mart|kayıtlı/);
   await expect(bolum(yetkiliSayfasi, "Yayındakiler").locator("h2")).toHaveText(["Yayındakiler", kalan.title]);
   await yetkiliTarayicisi.close();
   await baskaTarayici.close();
