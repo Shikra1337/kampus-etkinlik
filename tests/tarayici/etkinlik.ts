@@ -1,7 +1,7 @@
 // Kulüp ve etkinlik testlerinin ortak yardımcıları.
 import { expect, type Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
-import { club, clubMember, event } from "../../db/schema.ts";
+import { club, clubMember, event, ticket } from "../../db/schema.ts";
 import { kulupAdiAnahtari } from "../../kulup/kurallar.ts";
 import { RENKLER, type RenkAnahtari } from "../../tasarim/afis-sekilleri.tsx";
 import type { testGirisi } from "../test-girisi.ts";
@@ -41,6 +41,11 @@ export async function taslakAc(t: T, clubId: string, title: string, degisen: Par
     })
     .returning();
   return taslak;
+}
+/** Uygulamadan geçmeden bilet yazar, kodlarını veritabanı verir. */
+export async function biletAc(t: T, { id: eventId, place, startsAt, endsAt }: typeof event.$inferSelect, kisi: Kisi) {
+  const [bilet] = await t.db.insert(ticket).values({ eventId, userId: kisi.id, holderName: kisi.ad, place, startsAt, endsAt }).returning();
+  return bilet;
 }
 export const taslakBul = async (t: T, id: string) => (await t.db.select().from(event).where(eq(event.id, id)))[0];
 export const taslakSayisi = (t: T, clubId: string) => t.db.$count(event, eq(event.clubId, clubId));

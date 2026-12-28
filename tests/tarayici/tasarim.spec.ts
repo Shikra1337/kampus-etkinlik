@@ -162,6 +162,15 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
     if (/^\/(etkinlik|link)/.test(yol)) await expect(page.getByText("Bu etkinliğe kaydoldun.")).toBeVisible();
     expect(await tasanlar(page), yol).toEqual([]);
   }
+  // Değişiklik uyarısı uzun yer adıyla da dar ekrana sığar.
+  await t.db.update(event).set({ place: "Uzunyer".repeat(14), startsAt: new Date("2100-03-14T15:00Z") }).where(eq(event.id, taslak.id));
+  for (const yol of ["/biletlerim", `/bilet/${bilet.id}`]) {
+    await kontrol(yol);
+    await expect(page.getByText("Değişti", { exact: true })).toBeVisible();
+    expect(await tasanlar(page), yol).toEqual([]);
+  }
+  await expect(page.getByRole("region", { name: "Değişiklik" })).toBeVisible();
+  await expect(page.getByRole("button")).toHaveText(["Kodu yenile", "Kaydı iptal et"]);
 });
 
 test("/tasarim arama motorlarına kapalıdır, diğer sayfalar değildir", async ({ page }) => {

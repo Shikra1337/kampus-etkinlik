@@ -5,16 +5,12 @@ import { eq } from "drizzle-orm";
 import jsQR from "jsqr";
 import { kisaKodYazisi } from "../../bilet/kodlar.ts";
 import { event, ticket } from "../../db/schema.ts";
-import { bulunamadi, dugme, kulupAc, link, taslakAc, type Kisi, type T } from "./etkinlik.ts";
+import { biletAc, bulunamadi, dugme, kulupAc, link, taslakAc, type T } from "./etkinlik.ts";
 import { cerez, ISTEMCILER, sayfaIste, yanitinIcerigi } from "./istek.ts";
 import { test } from "./oturum.ts";
 
 const yayinla = (t: T, clubId: string, title: string, degisen: Partial<typeof event.$inferInsert> = {}) =>
   taslakAc(t, clubId, title, { status: "yayinda", ...degisen });
-async function biletAc(t: T, { id: eventId, place, startsAt, endsAt }: typeof event.$inferSelect, kisi: Kisi) {
-  const [bilet] = await t.db.insert(ticket).values({ eventId, userId: kisi.id, holderName: kisi.ad, place, startsAt, endsAt }).returning();
-  return bilet;
-}
 const qr = (page: Page) => page.getByRole("img", { name: "Biletin QR kodu" }).filter({ visible: true });
 const UYARI = "Bu kodu kimseyle paylaşma. İlk okutan girer, bilet bir daha kullanılamaz.";
 
@@ -68,8 +64,7 @@ test("kaydolan kişi yeşil kutudan biletini açar; ekrandaki QR okununca yalnı
     expect(okunan?.data).toBe(bilet.qrToken);
     expect(okunan?.chunks).toHaveLength(1);
   }
-  // Kod yenileme ve kayıt iptali 3.3'te gelir.
-  await expect(page.locator("main button").filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator("main button").filter({ visible: true })).toHaveText(["Kodu yenile", "Kaydı iptal et"]);
   expect(disariya).toEqual([]);
   // Token, kendi sitemize giden bir adreste de yazmaz.
   for (const adres of adresler) for (const gizli of [bilet.qrToken, bilet.shortCode]) expect(adres).not.toContain(gizli);
@@ -84,7 +79,9 @@ test("kaydolan kişi yeşil kutudan biletini açar; ekrandaki QR okununca yalnı
   await dugme(page, "Kaydet").click();
   await expect(page.getByText("Adın kaydedildi.")).toBeVisible();
   await page.goto(`/bilet/${bilet.id}`);
-  for (const yazi of ["15 Mart, 18.30", "Spor salonu", "Ayşe Yılmaz"]) await expect(page.getByText(yazi, { exact: true })).toBeVisible();
+  // Yeni yer, değişiklik uyarısında da yazar.
+  for (const yazi of ["15 Mart, 18.30", "Spor salonu"]) await expect(page.locator("[data-afis]").getByText(yazi, { exact: true })).toBeVisible();
+  await expect(page.getByText("Ayşe Yılmaz", { exact: true })).toBeVisible();
   expect((await qrOku(page, page))?.data).toBe(bilet.qrToken);
 
   await link(page, "Biletlerim").click();

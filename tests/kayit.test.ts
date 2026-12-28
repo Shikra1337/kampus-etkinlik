@@ -1,4 +1,4 @@
-// Kayıt ve kontenjan (SPEC.md, 3.1). Yarış testlerinde her istek ayrı bir sunucudan ve ayrı bir bağlantıdan gelir.
+// Kayıt, kayıt iptali ve kod yenileme (SPEC.md, 3.1 ve 3.3). Yarış testlerinde her istek ayrı bir sunucudan ve ayrı bir bağlantıdan gelir.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool } from "@neondatabase/serverless";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -81,8 +81,9 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
   async function sunucuYukle() {
     vi.resetModules();
     const islemler = await import("../etkinlik/islemler.ts");
+    const { kaydiIptalEt, koduYenile } = await import("../bilet/islemler.ts");
     const { getDb } = await import("../db/index.ts");
-    return { ...islemler, db: getDb() };
+    return { ...islemler, kaydiIptalEt, koduYenile, db: getDb() };
   }
   let sonYukleme: Promise<unknown> = Promise.resolve();
   /** Kopyaları sırayla yükler (yoksa parçaları karışır), birlikte bağlar. `pidler` PostgreSQL'deki numaralarıdır. */
@@ -110,12 +111,21 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
 
   /**
    * Bundan başka, bir sunucu da etkinlik satırını tutar. İsteklerin hepsi veritabanına ulaşıp o satırı beklemeye
-   * başlayınca satırı bırakır. `sirayla`: istekler sıraya verildikleri gibi girer. `arada` bırakmadan hemen önce yapılır.
+   * başlayınca satırı bırakır. `sirayla`: istekler sıraya verildikleri gibi girer. `degisen` etkinliğe, `biletDegisen`
+   * biletlerine bırakmadan hemen önce yazılır.
    */
   const birlikte = <S>(
     etkinlikId: string,
     istekler: Istek<S>[],
-    { sirayla = false, degisen }: { sirayla?: boolean; degisen?: Partial<typeof event.$inferInsert> } = {},
+    {
+      sirayla = false,
+      degisen,
+      biletDegisen,
+    }: {
+      sirayla?: boolean;
+      degisen?: Partial<typeof event.$inferInsert>;
+      biletDegisen?: Partial<typeof ticket.$inferInsert>;
+    } = {},
   ) =>
     sunucularla(istekler.length + 1, async ([tutan, ...sunucular], [, ...pidler]) => {
       const isler: Promise<S>[] = [];
@@ -137,6 +147,7 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
         }
         await hepsiBekliyor();
         if (degisen) await tx.update(event).set(degisen).where(eq(event.id, etkinlikId));
+        if (biletDegisen) await tx.update(ticket).set(biletDegisen).where(eq(ticket.eventId, etkinlikId));
       });
       return Promise.all(isler);
     });
@@ -204,6 +215,56 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
     const adres = ilk.linkCode ? { kod } : { id };
     expect(await birlikte(id, [({ kaydol }) => kaydol(adres, kisi)], { degisen })).toEqual([beklenen]);
     expect(await biletler(id)).toHaveLength(1);
+  });
+
+  /** Kişinin bileti olan etkinlik. Kalan yerleri sahibi olmayan biletler doldurur. */
+  async function doluEtkinlik(capacity: number) {
+    const [[kisi], { id }] = await Promise.all([t.kisilerAc(1), etkinlikAc({ capacity })]);
+    await biletYaz(id, { userId: kisi.id, holderName: kisi.ad }, ...Array.from({ length: capacity - 1 }, () => ({})));
+    const bilet = (await biletler(id)).find(({ userId }) => userId === kisi.id)!;
+    return { id, kisi, bilet, iptal: ({ kaydiIptalEt }: Sunucu) => kaydiIptalEt(bilet.id, kisi.id) };
+  }
+
+  test("dolu etkinlikte biri iptal ederken aynı anda kaydolanlar kontenjanı aşamaz", async () => {
+    const dene = async (yap: (id: string, iptal: Istek<string>, kayitlar: Istek<string>[]) => Promise<string[]>) => {
+      const [{ id, iptal }, kisiler] = await Promise.all([doluEtkinlik(3), t.kisilerAc(4)]);
+      const sonuclar = await yap(id, iptal, kisiler.map((kisi) => ({ kaydol }) => kaydol({ id }, kisi)));
+      return { sonuclar: sonuclar.toSorted(), dolu: await yerTutanSayisi(id) };
+    };
+    // Açılan tek yeri, iptalden sonra sıraya giren tek bir kişi alır. İptal en sondaysa kimse alamaz, yer boş kalır.
+    const biriAldi = { sonuclar: ["dolu", "dolu", "dolu", "tamam", "tamam"], dolu: 3 };
+    const kimseAlamadi = { sonuclar: ["dolu", "dolu", "dolu", "dolu", "tamam"], dolu: 2 };
+    const once = await dene((id, iptal, kayitlar) => birlikte(id, [iptal, ...kayitlar], { sirayla: true }));
+    const arada = await dene((id, iptal, [a, b, ...kalan]) => birlikte(id, [a, b, iptal, ...kalan], { sirayla: true }));
+    const sonra = await dene((id, iptal, kayitlar) => birlikte(id, [...kayitlar, iptal], { sirayla: true }));
+    expect([once, arada, sonra]).toEqual([biriAldi, biriAldi, kimseAlamadi]);
+    // Sırayı test belirlemeyince de kontenjan aşılmaz.
+    for (let i = 0; i < 3; i++) {
+      expect([biriAldi, kimseAlamadi]).toContainEqual(await dene((id, iptal, kayitlar) => bekletmeden(id, [iptal, ...kayitlar])));
+    }
+  });
+
+  test("aynı bilete aynı anda gelen iptal ve yenilemede önce işlenen geçerlidir, iki iptalden biri yapılır", async () => {
+    const [a, b, c] = await Promise.all([doluEtkinlik(1), doluEtkinlik(1), doluEtkinlik(1)]);
+    const yenile = ({ bilet, kisi }: typeof a) => ({ koduYenile }: Sunucu) => koduYenile(bilet.id, kisi.id);
+    expect(await birlikte<string>(a.id, [a.iptal, yenile(a)], { sirayla: true })).toEqual(["tamam", "iptal"]);
+    expect(await biletler(a.id)).toEqual([{ ...a.bilet, status: "iptal" }]);
+    expect(await birlikte<string>(b.id, [yenile(b), b.iptal], { sirayla: true })).toEqual(["tamam", "tamam"]);
+    expect(await biletler(b.id)).toMatchObject([{ status: "iptal" }]);
+    expect((await birlikte<string>(c.id, [c.iptal, c.iptal])).toSorted()).toEqual(["iptal", "tamam"]);
+  });
+
+  test.each<[string, { degisen?: Partial<typeof event.$inferInsert>; biletDegisen?: Partial<typeof ticket.$inferInsert> }, [string, string]]>([
+    ["etkinlik başladı", { degisen: { startsAt: dakikaSonra(-1) } }, ["basladi", "tamam"]],
+    ["etkinlik bitti", { degisen: { startsAt: dakikaSonra(-9), endsAt: dakikaSonra(-1) } }, ["bitti", "bitti"]],
+    ["etkinlik iptal edildi", { degisen: { status: "iptal" } }, ["etkinlikIptal", "etkinlikIptal"]],
+    ["etkinlik kaldırıldı", { degisen: { removedAt: new Date() } }, ["kaldirildi", "kaldirildi"]],
+    // Bekleyen istek bileti etkinlikten önce kilitleseydi bu yazma onu, o da etkinliği beklerdi (deadlock).
+    ["bilet okutuldu", { biletDegisen: { status: "kullanildi" } }, ["kullanildi", "kullanildi"]],
+  ])("iptal ve yenileme kilidi beklerken güncel hale bakar: %s", async (_ad, arada, beklenen) => {
+    const { id, kisi, bilet, iptal } = await doluEtkinlik(1);
+    expect(await birlikte<string>(id, [iptal, ({ koduYenile }) => koduYenile(bilet.id, kisi.id)], arada)).toEqual(beklenen);
+    expect(await yerTutanSayisi(id)).toBe(1);
   });
 
   test("bilet kayıt anındaki adı, yeri ve saatleri saklar; etkinlik ve ad değişince bilet değişmez", async () => {

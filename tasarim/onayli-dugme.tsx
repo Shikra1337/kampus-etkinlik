@@ -27,26 +27,31 @@ export function OnayliDugme({
   children,
   className,
   ana = false,
+  gizli = false,
 }: {
   eylem: Eylem;
   dugme: string;
   /** Yan yana aynı düğmeler ekran okuyucuda ayırt edilsin diye, örneğin kişinin adı. */
-  neyi: string;
+  neyi?: string;
   soru: string;
   /** Pencerede sorunun altındaki açıklama. */
   children: ReactNode;
   className?: string;
   /** Sayfanın ana düğmesi siyahtır. */
   ana?: boolean;
+  /** İşlem artık yapılamıyorsa düğme görünmez. Pencere açıksa kapanmaz: kişi basınca nedeni orada yazar. */
+  gizli?: boolean;
 }) {
   const [acik, setAcik] = useState(false);
   return (
     <AlertDialog open={acik} onOpenChange={setAcik}>
-      <AlertDialogTrigger asChild>
-        <Button variant={ana ? "default" : "outline"} aria-label={`${dugme}: ${neyi}`} className={className}>
-          {dugme}
-        </Button>
-      </AlertDialogTrigger>
+      {!gizli && (
+        <AlertDialogTrigger asChild>
+          <Button variant={ana ? "default" : "outline"} aria-label={neyi && `${dugme}: ${neyi}`} className={className}>
+            {dugme}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogTitle>{soru}</AlertDialogTitle>
         <AlertDialogDescription className="wrap-anywhere">{children}</AlertDialogDescription>

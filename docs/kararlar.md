@@ -111,6 +111,18 @@ E-posta bildirimi yok. Hemen "Geçmiş"e insin istemedik, kişi iptali fark etme
 **Bilet kayıt anındaki adı, yeri ve saati saklar.**
 Ad değişikliğiyle bilet devredilemez. Yer ya da saat uyarısı için ayrı bir değişiklik geçmişi tutmak gerekmez.
 
+**İptal edilen bilet yeniden kullanılmaz, yeniden kaydolana yeni bilet verilir.**
+Eski bilet geri açılsaydı, iptalden önce paylaşılmış kod da yeniden çalışırdı.
+
+**Kısa kod çakışması kayıtta ve yenilemede ayrı çözülür.**
+Kayıtta veritabanına "çakışırsa yazma" denebilir. Güncellemede bu yoktur: hata çıkar ve bütün transaction kullanılmaz olur. Bu yüzden her deneme bir kayıt noktasında yapılır, hata olunca oraya dönülür ve kilitler durur.
+
+**Geri dönünce bilet, Next'in `router.refresh()`'iyle yenilenmez.**
+O, internet yokken tarayıcının hata sayfasını açar ve QR kaybolur. Bunun yerine sunucuya "bilet hâlâ bu mu?" diye sorulur. Cevap gelmezse ya da bilet aynıysa ekrana dokunulmaz. Bedeli: bilet sayfası her açılışta sunucuya bir kısa istek daha gönderir.
+
+**Değişiklik uyarısı QR'ın altındadır, afişte yalnızca "Değişti" yazar.**
+Uyarı üstte olsaydı kapıda QR'ı göstermek için sayfayı kaydırmak gerekirdi.
+
 **İlk okutmadan sonra saat kilitlenir.**
 Etkinlik haftaya alınsaydı içeri girmiş kişilerin bileti yeni tarihte "zaten kullanıldı" olurdu.
 
@@ -209,6 +221,9 @@ Telefon kamerası HTTPS istiyor, onaylanmamış kod ise yayına çıkmamalı. Da
 
 **Testler ayrı bir veritabanında çalışır.**
 Testler veri ekleyip siliyor. Geliştirme verisini bozmamaları için yalnızca adı `_test` ile biten veritabanını kabul ediyorlar.
+
+**GitHub'da tarayıcı testleri 4 işçiyle çalışır (2 değil).**
+Testler zamanın çoğunu veritabanı cevabını bekleyerek geçirir: GitHub'ın bilgisayarı Amerika'da, veritabanı Frankfurt'ta. Beklerken işlemci boş durduğu için daha çok test yan yana çalışabilir.
 
 **Uygulamada test girişi yok.**
 "Yayında kapalı" bir giriş adresi, yanlış bir ayarla açılabilirdi. Oturumu test kodu kendi veritabanında açtığı için yayında kapatılacak bir şey kalmıyor.

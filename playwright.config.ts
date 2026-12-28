@@ -16,6 +16,8 @@ export default defineConfig({
   testDir: "./tests/tarayici",
   globalSetup: "./tests/hazirlik.ts",
   forbidOnly: !!process.env.CI,
+  // Testler çoğunlukla veritabanının cevabını bekler, işlemci boş durur. Playwright kendisi 2 işçi seçerdi.
+  workers: process.env.CI ? 4 : undefined,
   reporter: "list",
   // Veritabanı Frankfurt'ta. Yavaş internette bir işlem birkaç saniye sürebilir, hızlı ağda beklenmez.
   timeout: 120_000,
