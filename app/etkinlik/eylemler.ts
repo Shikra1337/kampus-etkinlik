@@ -14,6 +14,7 @@ import {
 } from "../../etkinlik/kurallar.ts";
 import { turkiyeSaati } from "../../etkinlik/zaman.ts";
 import { girisGerekli } from "../../giris/oturum.ts";
+import type { Sayac } from "../../kapi/kurallar.ts";
 import { etkinlikYetkilisiGerekli, kulupYetkilisiGerekli } from "../../kulup/yetki.ts";
 
 /** Formdaki saatler, Türkiye saatiyle. */
@@ -135,4 +136,16 @@ export async function taslakSil(id: string): Promise<string | undefined> {
   if (sonuc === "yok") notFound();
   refresh();
   if (sonuc === "yayinlanmis") return "Bu etkinlik yayınlanmış, silinemez.";
+}
+
+/** "Bilet okut" sayfasının sayacı. Bilet okutmaz, onu /api/okut yapar. */
+export async function okutmaSayaci(id: string): Promise<Sayac> {
+  const { girdi, kayitli } = (await etkinlikYetkilisiGerekli(id)).etkinlik;
+  return { girdi, kayitli };
+}
+
+/** Okutması kapalı açılan sayfayı yeniler, okutma bu arada açılmış olabilir. */
+export async function kapaliOkutmayiTazele(id: string): Promise<void> {
+  await etkinlikYetkilisiGerekli(id);
+  refresh();
 }

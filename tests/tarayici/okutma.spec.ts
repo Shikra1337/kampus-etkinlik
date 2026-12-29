@@ -195,6 +195,177 @@ test("çift basış tek istek gönderir; sayfa tam yüklenmeden gönderilen kod 
   expect(page.url()).not.toContain(biletler[0].shortCode);
 });
 
+/** Sayfadan çıkıp dönmenin yolları. Etkinliğin sayfasından "Bilet okut"a girilmiş olmalıdır, sonunda yine oradadır. */
+const DONUSLER: Record<string, { cik: (page: Page) => Promise<unknown>; don: (page: Page) => Promise<unknown> }> = {
+  "geri düğmesi ve link": { cik: (page) => link(page, "Etkinlik").click(), don: (page) => link(page, "Bilet okut").click() },
+  "sayfadaki geri düğmesi, sonra tarayıcının geri tuşu": { cik: (page) => link(page, "Etkinlik").click(), don: (page) => page.goBack() },
+  "tarayıcının geri ve ileri tuşları": { cik: (page) => page.goBack(), don: (page) => page.goForward() },
+};
+/** Bundan sonra ekrana çizilen her karede görünen sonuçları ve yazılı kodu toplar. Boş liste: eskisi bir an bile görünmedi. */
+async function eskiyiIzle(page: Page) {
+  await page.evaluate(() => {
+    const gorulen: string[] = [];
+    Object.assign(window, { gorulen });
+    const bak = () => {
+      for (const e of document.querySelectorAll<HTMLElement>("[data-sonuc], [role=alert], input")) {
+        const yazi = e instanceof HTMLInputElement ? e.value : e.innerText;
+        if (yazi && e.getClientRects().length > 0) gorulen.push(yazi);
+      }
+      if ("gorulen" in window && window.gorulen === gorulen) requestAnimationFrame(bak);
+    };
+    requestAnimationFrame(bak);
+  });
+  return async () => expect(await page.evaluate(() => (window as unknown as { gorulen: string[] }).gorulen)).toEqual([]);
+}
+async function hazirAlan(page: Page) {
+  await expect(alan(page)).toBeFocused();
+  await expect(alan(page)).toHaveValue("");
+  await expect(alan(page)).toBeEditable();
+  await expect(dugme(page, "Kontrol et")).toBeEnabled();
+  await expect(sonuc(page)).toHaveCount(0);
+}
+
+test("sonuçtan sonra sayfadan çıkıp dönünce boş ve hazır alan gelir", async ({ page, t }) => {
+  const { etkinlik, biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz"]);
+  await page.goto(`/etkinlik/${etkinlik.id}`);
+  await link(page, "Bilet okut").click();
+  await yaz(page, biletler[0].shortCode);
+  await sonucBekle(page, "gecerli", ...YESIL);
+  await link(page, "Etkinlik").click();
+  await expect(page).toHaveURL(`/etkinlik/${etkinlik.id}`);
+  await link(page, "Bilet okut").click();
+  await expect(page).toHaveURL(yol);
+  await hazirAlan(page);
+});
+
+for (const [ad, { cik, don }] of Object.entries(DONUSLER)) {
+  test(`sayfadan çıkınca her sonuç ve yazılan kod silinir, sayaç günceldir: ${ad}`, async ({ page, t }) => {
+    const { etkinlik, biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz", "Mehmet Kaya", "Zeynep Ak"]);
+    const [ayse, mehmet] = biletler;
+    const cikipDon = async (arada?: () => Promise<unknown>) => {
+      await cik(page);
+      await expect(page).toHaveURL(`/etkinlik/${etkinlik.id}`);
+      await expect(link(page, "Bilet okut")).toBeVisible();
+      const eskisiGorunmedi = await eskiyiIzle(page);
+      await arada?.();
+      await don(page);
+      await expect(page).toHaveURL(yol);
+      await hazirAlan(page);
+      await eskisiGorunmedi();
+    };
+    await page.goto(`/etkinlik/${etkinlik.id}`);
+    await link(page, "Bilet okut").click();
+
+    await yaz(page, ayse.shortCode);
+    await sonucBekle(page, "gecerli", ...YESIL);
+    // Kişi dışarıdayken başka görevli Mehmet'i okutur.
+    await cikipDon(() => okutulmusYap(t, mehmet.id));
+    await expect(page.getByText("2 / 3 giriş yaptı")).toBeVisible();
+
+    await yaz(page, ayse.shortCode);
+    await sonucBekle(page, "kullanilmis", "bg-yellow-400", "Zaten kullanıldı");
+    await cikipDon();
+    await yaz(page, "yanlış kod");
+    await sonucBekle(page, "gecersiz", "bg-red-700", "Geçersiz");
+    await cikipDon();
+    await page.route(ADRES, (y) => y.abort("internetdisconnected"));
+    await yaz(page, ayse.shortCode);
+    await sonucBekle(page, "baglanti", "bg-neutral-600", "Bağlantı yok, bilet kontrol edilemedi");
+    await page.unroute(ADRES);
+    await cikipDon();
+    // Yazıldı ama gönderilmedi.
+    await alan(page).fill("K7PM");
+    await cikipDon();
+
+    const saat = (startsAt: Date, endsAt: Date) => t.db.update(event).set({ startsAt, endsAt }).where(eq(event.id, etkinlik.id));
+    await saat(dakikaSonra(600), dakikaSonra(700));
+    await yaz(page, biletler[2].shortCode);
+    await expect(page.getByRole("heading", { name: "Okutma kapalı" })).toBeVisible();
+    // Okutma bu arada açılır.
+    await cikipDon(() => saat(etkinlik.startsAt, etkinlik.endsAt));
+    await yaz(page, biletler[2].shortCode);
+    await sonucBekle(page, "gecerli", ...YESIL);
+    await expect(page.getByText("3 / 3 giriş yaptı")).toBeVisible();
+  });
+
+  test(`cevap beklenirken çıkılırsa istek bırakılır, geç gelen cevap çıkmaz: ${ad}`, async ({ page, t }) => {
+    const { etkinlik, biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz"]);
+    const birakilan: string[] = [];
+    page.on("requestfailed", (istek) => birakilan.push(istek.url()));
+    await page.goto(`/etkinlik/${etkinlik.id}`);
+    await link(page, "Bilet okut").click();
+    // "giris" cevabı kişiyi bulunduğu sayfadan alıp girişe götürürdü.
+    for (const cevap of [{ sonuc: "gecerli", ad: "Geç Gelen", sayac: { girdi: 9, kayitli: 9 } }, { sonuc: "giris" }]) {
+      let birak!: () => void;
+      const bekle = new Promise<void>((cozul) => (birak = cozul));
+      await page.route(ADRES, async (y) => {
+        await bekle;
+        await y.fulfill({ json: cevap }).catch(() => {});
+      });
+      await yaz(page, biletler[0].shortCode);
+      await expect(dugme(page, "Kontrol ediliyor…")).toBeDisabled();
+      birakilan.length = 0;
+      await cik(page);
+      await expect(page).toHaveURL(`/etkinlik/${etkinlik.id}`);
+      await expect.poll(() => birakilan.filter((adres) => adres.endsWith("/api/okut")).length).toBe(1);
+      await don(page);
+      await hazirAlan(page);
+      birak();
+      await page.waitForTimeout(500);
+      await expect(page).toHaveURL(yol);
+      await hazirAlan(page);
+      await expect(page.getByText("0 / 1 giriş yaptı")).toBeVisible();
+      await page.unroute(ADRES);
+    }
+    // Bırakılan istek yenisini engellemez.
+    await yaz(page, biletler[0].shortCode);
+    await sonucBekle(page, "gecerli", ...YESIL);
+  });
+}
+
+test("sayfaya kapalıyken girilip açıldıktan sonra tarayıcının geri tuşuyla dönülürse kod alanı gelir", async ({ page, t }) => {
+  const { etkinlik, yol } = await hazirla(t, page, ["Ayşe Yılmaz"], { startsAt: dakikaSonra(600), endsAt: dakikaSonra(700) });
+  await page.goto(`/etkinlik/${etkinlik.id}`);
+  await link(page, "Bilet okut").click();
+  await expect(page.getByRole("heading", { name: "Okutma kapalı" })).toBeVisible();
+  await link(page, "Etkinlik").click();
+  await expect(page).toHaveURL(`/etkinlik/${etkinlik.id}`);
+  await t.db.update(event).set({ startsAt: dakikaSonra(60), endsAt: dakikaSonra(120) }).where(eq(event.id, etkinlik.id));
+  await page.goBack();
+  await expect(page).toHaveURL(yol);
+  await hazirAlan(page);
+});
+
+test("telefon kilitlenince ya da başka uygulamaya geçilince sonuç kalır; tarayıcı sayfayı saklarsa sonuç silinir", async ({ page, t }) => {
+  const { biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz"]);
+  await page.goto(yol);
+  await yaz(page, biletler[0].shortCode);
+  await sonucBekle(page, "gecerli", ...YESIL);
+  await page.evaluate(async () => {
+    for (const hali of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hali });
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hali === "hidden" });
+      window.dispatchEvent(new Event(hali === "hidden" ? "blur" : "focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.dispatchEvent(new Event(hali === "hidden" ? "freeze" : "resume"));
+      await new Promise((bitti) => setTimeout(bitti, 300));
+    }
+  });
+  await sonucBekle(page, "gecerli", ...YESIL);
+  await expect(sonuc(page)).toContainText("Ayşe Yılmaz");
+
+  // Başka siteye geçilince tarayıcı sayfayı olduğu gibi saklayabilir. Playwright bunu kapatır, bu yüzden tarayıcının
+  // bildirdiği olaylar elle gönderilir. Ekran, saklanmadan önce boşalmış olmalıdır.
+  const kalan = await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return document.querySelectorAll("[data-sonuc]").length;
+  });
+  expect(kalan).toBe(0);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await hazirAlan(page);
+  await expect(page.getByText("1 / 1 giriş yaptı")).toBeVisible();
+});
+
 test("okutma kapalıyken nedeni yazar; sayfa açıkken kapanırsa sonraki okutmada yazar", async ({ page, t }) => {
   const { etkinlik, biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz"], {
     startsAt: new Date("2100-03-14T16:00Z"),

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { girisYolu } from "../../../../giris/donus.ts";
 import type { OkutmaCevabi, Sayac } from "../../../../kapi/kurallar.ts";
 import { Button } from "../../../../tasarim/ui/button.tsx";
 import { Input } from "../../../../tasarim/ui/input.tsx";
+import { kapaliOkutmayiTazele, okutmaSayaci } from "../../eylemler.ts";
 
 type Cevap = OkutmaCevabi | { sonuc: "baglanti" };
 type BiletSonucu = Exclude<Cevap["sonuc"], "kapali" | "giris" | "yok">;
@@ -27,21 +28,49 @@ const EN_COK_BEKLEME = 10_000;
  * sayfasıyla cevaplayabilir, bu yüzden yalnızca bilinen sonuçlara güvenilir. Süre dolunca istek bırakılır, geç gelen
  * cevap sonraki biletin sonucu sanılamaz.
  */
-async function okut(etkinlikId: string, kod: string): Promise<Cevap> {
+async function okut(etkinlikId: string, kod: string, istek: AbortController): Promise<Cevap> {
+  const sure = setTimeout(() => istek.abort(), EN_COK_BEKLEME);
   try {
     const yanit = await fetch("/api/okut", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ etkinlikId, kod }),
-      signal: AbortSignal.timeout(EN_COK_BEKLEME),
+      signal: istek.signal,
     });
     const cevap: OkutmaCevabi | null = await yanit.json();
     if (cevap && Object.hasOwn(TANINAN, cevap.sonuc)) return cevap;
   } catch {
     // Aşağıdaki cevap döner.
+  } finally {
+    clearTimeout(sure);
   }
   return { sonuc: "baglanti" };
 }
+
+/**
+ * Sayfa her açıldığında ve sayfaya her dönüldüğünde çalışır. Tarayıcının geri ve ileri tuşlarıyla dönünce Next eski
+ * sayıları gösterir. Telefon kilitlenip açılınca çalışmaz. İnternet yoksa ekran olduğu gibi kalır.
+ */
+function useDonunce(islem: () => Promise<void>) {
+  const calistir = useEffectEvent(() => void islem().catch(() => {}));
+  useEffect(() => {
+    const goster = (olay: PageTransitionEvent) => {
+      if (olay.persisted) calistir();
+    };
+    calistir();
+    window.addEventListener("pageshow", goster);
+    return () => window.removeEventListener("pageshow", goster);
+  }, []);
+}
+
+/** Yalnızca okutması kapalı açılan sayfada durur. Açık sayfa yenilenseydi ekrandaki sonuç kaybolabilirdi. */
+export function KapaliyiTazele({ etkinlikId }: { etkinlikId: string }) {
+  useDonunce(() => kapaliOkutmayiTazele(etkinlikId));
+  return null;
+}
+
+/** Bu sırada bilet okutulduysa ekrandaki sayı daha yenidir. */
+const yenisi = (gelen: Sayac) => (ekrandaki: Sayac) => (gelen.girdi >= ekrandaki.girdi ? gelen : ekrandaki);
 
 /** Kodun yazıldığı alan ve sonucu. İkisi aynı anda görünmez, "Sıradaki"ye basmadan yeni bilet okutulmaz. */
 export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac: Sayac }) {
@@ -49,24 +78,53 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
   const [cevap, setCevap] = useState<Cevap | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
   const [sayac, setSayac] = useState(ilkSayac);
-  // Sayfaya yeniden gelince Next bu ekranı saklamış olabilir. Sunucudan gelen yeni sayı eskisinin yerine geçer.
+  // Linkle dönünce Next bu ekranı saklamış olur, yeni sayı sayfayla birlikte gelir.
   const [sayfadaki, setSayfadaki] = useState(ilkSayac);
   if (sayfadaki !== ilkSayac) {
     setSayfadaki(ilkSayac);
-    setSayac(ilkSayac);
+    setSayac(yenisi(ilkSayac));
   }
+  useDonunce(async () => setSayac(yenisi(await okutmaSayaci(etkinlikId))));
   const alan = useRef<HTMLInputElement>(null);
-  const gonderiliyor = useRef(false);
+  /** Cevabı beklenen istek. Sayfadan çıkılınca boşalır, geç gelen cevap buradan anlaşılır. */
+  const bekleyen = useRef<AbortController | null>(null);
+
+  // Next, çıkılan sayfayı gizleyip saklar; tarayıcı da başka siteye geçilince saklayabilir (pagehide). Ekran çıkarken
+  // boşaltılır, yoksa görevli dönünce eski "Geçerli"yi sıradaki biletin sonucu sanardı. Telefon kilitlenince ya da
+  // başka uygulamaya geçince bunların hiçbiri olmaz, sonuç ekranda kalır.
+  useLayoutEffect(() => {
+    const bosalt = () => {
+      bekleyen.current?.abort();
+      bekleyen.current = null;
+      setKod("");
+      setCevap(null);
+      setBekliyor(false);
+    };
+    const hazirla = () => alan.current?.focus();
+    // Tarayıcı ekranı bu olaydan hemen sonra saklar, boş hali o ana kadar çizilmiş olmalıdır.
+    const cik = () => flushSync(bosalt);
+    hazirla();
+    window.addEventListener("pagehide", cik);
+    window.addEventListener("pageshow", hazirla);
+    return () => {
+      window.removeEventListener("pagehide", cik);
+      window.removeEventListener("pageshow", hazirla);
+      bosalt();
+    };
+  }, []);
 
   async function gonder() {
     if (!kod.trim()) return alan.current?.focus();
     // Düğmeye hızlıca iki kez basılırsa ikinci istek, geçerli bileti "zaten kullanıldı" gösterirdi.
-    if (gonderiliyor.current) return;
-    gonderiliyor.current = true;
+    if (bekleyen.current) return;
+    const istek = new AbortController();
+    bekleyen.current = istek;
     setCevap(null);
     setBekliyor(true);
-    const gelen = await okut(etkinlikId, kod);
-    gonderiliyor.current = false;
+    const gelen = await okut(etkinlikId, kod, istek);
+    // Bu sırada sayfadan çıkıldı.
+    if (bekleyen.current !== istek) return;
+    bekleyen.current = null;
     // Oturum bitti ya da yetki alındı: gerisini sunucunun açacağı sayfa anlatır.
     if (gelen.sonuc === "giris") return window.location.assign(girisYolu(`/etkinlik/${etkinlikId}/okut`));
     if (gelen.sonuc === "yok") return window.location.reload();

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { okutmaEngeli } from "../../../../kapi/kurallar.ts";
 import { etkinlikYetkilisiGerekli } from "../../../../kulup/yetki.ts";
 import { SayfaBasligi } from "../../../../tasarim/sayfa-basligi.tsx";
-import { KapaliKutusu, Okutma, SayacYazisi } from "./okutma.tsx";
+import { KapaliKutusu, KapaliyiTazele, Okutma, SayacYazisi } from "./okutma.tsx";
 import { kapaliYazisi } from "./yazilar.ts";
 
 export async function generateMetadata({ params }: PageProps<"/etkinlik/[id]/okut">): Promise<Metadata> {
@@ -26,6 +26,7 @@ export default async function OkutSayfasi({ params }: PageProps<"/etkinlik/[id]/
       <p className="line-clamp-2 font-medium wrap-anywhere text-muted-foreground">{baslik}</p>
       {engel ? (
         <>
+          <KapaliyiTazele etkinlikId={id} />
           <SayacYazisi {...sayac} />
           <KapaliKutusu neden={kapaliYazisi(engel, baslangic)} />
         </>

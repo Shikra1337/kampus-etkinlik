@@ -695,6 +695,9 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 - 10 saniyede cevap gelmezse ya da gelen cevap tanınmazsa gri "Bağlantı yok, bilet kontrol edilemedi" çıkar. "Yeniden dene" aynı kodu gönderir. Geç gelen cevap ekranı değiştirmez.
 - Kodu gönderirken düğmeye iki kez basılırsa tek istek gider, yoksa geçerli bilet "zaten kullanıldı" görünürdü.
 - Okutma henüz açılmadıysa ne zaman açılacağı, bittiyse ya da etkinlik iptal edildiyse nedeni yazar. Sayfa açıkken kapanırsa nedeni sonraki okutmada yazar.
+- Sayfadan çıkınca ekrandaki sonuç ve yazılıp gönderilmemiş kod silinir. Next ve tarayıcı çıkılan sayfayı saklar, silinmezse görevli dönünce eski "Geçerli"yi sıradaki biletin sonucu sanardı. Linkle de tarayıcının geri ve ileri tuşlarıyla da dönülse boş ve yazmaya hazır alan gelir, eski sonuç bir an bile görünmez, sayaç güncellenir.
+- Cevap beklenirken çıkılırsa istek bırakılır, geç gelen cevap ekrana çıkmaz. Sunucu o bileti okutmuş olabilir: yeniden okutulunca "zaten kullanıldı" ve kaç saniye önce olduğu yazar.
+- Telefon kilitlenip açılınca ya da başka uygulamaya geçip dönünce sonuç ekranda kalır, görevli sayfadan çıkmamıştır.
 
 **Saat kilidi**
 - İlk okutmadan sonra düzenleme formunda saatler kapalı görünür ve nedeni yazar. Diğer bilgiler başlangıca kadar değiştirilebilir.
@@ -721,6 +724,10 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 - [ ] Test: kopan, cevapsız kalan ve bozuk cevapta gri sonuç çıkar, sonraki bilet beklemeden okutulur; yeniden denenince "zaten kullanıldı" ve ad yazar.
 - [ ] Test: sayaçta kayıtlı kişi sayısı yazar ve başka görevlinin okuttukları da yansır.
 - [ ] Test: okutma kapalıyken ne zaman açılacağı ya da neden kapalı olduğu yazar.
+- [ ] Test: her sonuçtan (yeşil, sarı, kırmızı, gri, "Okutma kapalı") ya da yarım yazılmış koddan sonra sayfadan çıkıp linkle, geri ve ileri tuşlarıyla dönünce boş ve hazır alan ve güncel sayaç gelir; eski sonuç hiçbir karede görünmez.
+- [ ] Test: cevap beklenirken çıkılırsa istek bırakılır, dönünce düğme takılı kalmaz ve geç gelen cevap çıkmaz.
+- [ ] Test: telefon kilitlenip açılınca ya da başka uygulamadan dönünce sonuç kalır; tarayıcı sayfayı başka siteye geçilirken saklarsa sonuç önce silinir.
+- [ ] Test: okutma kapalıyken açılan sayfaya, okutma açıldıktan sonra geri tuşuyla dönülünce kod alanı gelir.
 - [ ] Test: form açıkken ilk bilet okutulursa yazılanlar kaybolmaz, saat değiştirilemez, kalanı kaydedilir.
 - [ ] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
 - [ ] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
