@@ -7,7 +7,7 @@ import { Afis } from "../../tasarim/afis.tsx";
 import { IPTAL_KUTUSU } from "../../tasarim/bicimler.ts";
 import { SayfaBasligi } from "../../tasarim/sayfa-basligi.tsx";
 
-type Etkinlik = Omit<Awaited<ReturnType<typeof gorunenEtkinlik>>, "yetkili" | "linkKodu" | "biletId" | "biletAdi">;
+type Etkinlik = Omit<Awaited<ReturnType<typeof gorunenEtkinlik>>, "yetkili" | "linkKodu" | "biletId" | "biletAdi" | "girdi">;
 
 const BASLIK: Record<Asama, string> = {
   taslak: "Taslak",

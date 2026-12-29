@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { yeniKisaKod, yeniToken } from "../bilet/kodlar.ts";
+import { kodsuzHata, yeniKisaKod, yeniToken } from "../bilet/kodlar.ts";
 import { getDb } from "../db/index.ts";
 import { club, clubMember, event, ticket, user } from "../db/schema.ts";
 import { KULUP, kulupYetkilisiMi, yetkiliKulubu } from "../kulup/islemler.ts";
@@ -15,7 +15,7 @@ import {
   type EtkinlikAdresi,
   type EtkinlikBilgisi,
 } from "./kurallar.ts";
-import { haftaninSonu } from "./zaman.ts";
+import { haftaninSonu, turkiyeSaati } from "./zaman.ts";
 
 const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, renk, gorunurluk }: EtkinlikBilgisi) => ({
   title: baslik,
@@ -33,7 +33,10 @@ const alanlar = ({ baslik, aciklama, yer, baslangic, bitis, kontenjan, sekil, re
 const yeniLinkKodu = () => randomBytes(20).toString("hex");
 
 /** Etkinlikte yer tutan biletler. Kayıtlı sayısı hep bunlardan sayılır, ayrı bir sayaç tutulmaz. */
-const yerTutan = (etkinlikId: string | typeof event.id) => and(eq(ticket.eventId, etkinlikId), ne(ticket.status, "iptal"));
+export const yerTutan = (etkinlikId: string | typeof event.id) =>
+  and(eq(ticket.eventId, etkinlikId), ne(ticket.status, "iptal"));
+/** Kapıda okutulmuş bilet. */
+export const OKUTULMUS = eq(ticket.status, "kullanildi");
 
 const ETKINLIK = {
   id: event.id,
@@ -79,6 +82,8 @@ async function gorulebilen(kosul: SQL | undefined, kisiId: string | null) {
       // Yalnızca kişinin kendi bileti. Kaydolmadıysa ikisi de null'dır.
       biletId: kendiBileti.id,
       biletAdi: kendiBileti.holderName,
+      // Kapıda okutulmuş bilet sayısı. İlkinden sonra saatler kilitlenir.
+      girdi: sql<number>`(select count(*) from ${ticket} where ${and(eq(ticket.eventId, event.id), OKUTULMUS)})`.mapWith(Number),
     })
     .from(event)
     .innerJoin(club, eq(club.id, event.clubId))
@@ -198,7 +203,7 @@ export async function taslakEkle(kulupId: string, kisiId: string, bilgi: Etkinli
   return yeni.id;
 }
 
-type Islem = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+export type Islem = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type Satir = typeof event.$inferSelect;
 type Yapilacak<T> = (tx: Islem, etkinlik: Satir, asama: Asama, simdi: Date) => Promise<T>;
 
@@ -222,7 +227,7 @@ function kilitle<T>(
 }
 
 /** Etkinliği yöneten işlemler için. Yetkili, aksi söylenmedikçe etkinliğin kulübünün yetkilisidir. */
-const etkinligiKilitle = <T>(
+export const etkinligiKilitle = <T>(
   etkinlikId: string,
   kisiId: string,
   yap: Yapilacak<T>,
@@ -237,15 +242,24 @@ const yaz = (tx: Islem, id: string, degisen: Partial<typeof event.$inferInsert>)
 
 // Aşağıdaki `surum`, kişinin ekranda gördüğü sürümdür. Etkinlik o arada değiştiyse işlem yapılmaz, "degisti" döner.
 
+/** Formdaki saatte saniye yoktur, bu yüzden dakikaya kadar bakılır. */
+const ayniSaatler = (a: { baslangic: Date; bitis: Date }, b: { baslangic: Date; bitis: Date }) =>
+  turkiyeSaati(a.baslangic) === turkiyeSaati(b.baslangic) && turkiyeSaati(a.bitis) === turkiyeSaati(b.bitis);
+
 /**
  * Taslağı ya da başlamamış etkinliği düzeltir. Başka aşamadaysa o aşamayı, yeni başlangıç geçmişteyse "gecmis" döner.
+ * İlk bilet okutulduysa saatler değişemez: değiştirilmek istenirse kaydetmez, geçerli saatleri döner.
  * Kontenjan kayıtlı sayısının altına inecekse kaydetmez, kayıtlı sayısını döner.
  */
 export async function etkinlikDuzelt(etkinlikId: string, kisiId: string, surum: number, bilgi: EtkinlikBilgisi) {
   return etkinligiKilitle(etkinlikId, kisiId, async (tx, etkinlik, asama, simdi) => {
     if (asama === "basladi" || asama === "bitti" || asama === "iptal") return asama;
     if (etkinlik.version !== surum) return "degisti";
-    if (bilgi.baslangic <= simdi) return "gecmis";
+    if ((await tx.$count(ticket, and(eq(ticket.eventId, etkinlik.id), OKUTULMUS))) > 0) {
+      const saatler = { baslangic: etkinlik.startsAt, bitis: etkinlik.endsAt };
+      if (!ayniSaatler(bilgi, saatler)) return { saatler };
+      bilgi = { ...bilgi, ...saatler };
+    } else if (bilgi.baslangic <= simdi) return "gecmis";
     const kayitli = await tx.$count(ticket, yerTutan(etkinlik.id));
     if (bilgi.kontenjan < kayitli) return { kayitli };
     // Daha önce linkli olduysa eski kodu geçerli kalır, dağıtılmış linkler yeniden çalışır.
@@ -345,11 +359,13 @@ export async function kaydol(adres: EtkinlikAdresi, kisi: { id: string; ad: stri
       };
       // Kısa kod başka bir bilette varsa satır yazılmaz ama hata da çıkmaz, yeni kod denenir.
       for (let deneme = 0; deneme < 10; deneme++) {
-        const yazilan = await tx
-          .insert(ticket)
-          .values({ ...bilet, shortCode: kisaKodUret() })
-          .onConflictDoNothing({ target: ticket.shortCode })
-          .returning({ id: ticket.id });
+        const yazilan = await kodsuzHata(
+          tx
+            .insert(ticket)
+            .values({ ...bilet, shortCode: kisaKodUret() })
+            .onConflictDoNothing({ target: ticket.shortCode })
+            .returning({ id: ticket.id }),
+        );
         if (yazilan.length > 0) return "tamam";
       }
       throw new Error("Kullanılmayan kısa kod bulunamadı.");

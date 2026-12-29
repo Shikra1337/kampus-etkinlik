@@ -65,3 +65,36 @@ Buna **token** denir. Vestiyer fişi gibi düşün: fişte adın yazmaz, yalnız
 **Gerçekten çalıştığını nasıl biliyoruz?** Test bilet sayfasını açar, ekran görüntüsünü alır ve QR'ı ayrı bir okuyucu programla okur. İçinden çıkan yazı veritabanındaki token'la aynı olmalıdır.
 
 Kod: `bilet/kodlar.ts` (kodları üretir), `app/bilet/qr-kod.tsx` (QR'ı çizer), `bilet/islemler.ts` (sahibini kontrol eder). Test: `tests/bilet.test.ts` ve `tests/tarayici/bilet.spec.ts`.
+
+## Aynı bilet iki kapıda aynı anda okutulursa ne olur? (4.1)
+
+**Kısa cevap:** Yalnızca bir kapıda "Geçerli" çıkar. Diğerinde "Zaten kullanıldı" yazar.
+
+**Sorun:** Ayşe biletinin ekran görüntüsünü Mehmet'e atıyor. İkisi iki ayrı kapıda, aynı anda bileti gösteriyor. Site her okutmada iki iş yapar: önce "bu bilet kullanılmış mı?" diye bakar, sonra "kullanıldı" yazar. İki kapı da diğeri yazmadan bakarsa ikisi de "kullanılmamış" görür ve iki kişi tek biletle girer.
+
+**Çözüm:** Tek anahtarlı bir oda düşün. Biletlerin defteri bu odada durur. İki görevli aynı anda gelse de anahtarı biri alır, diğeri kapıda bekler.
+
+1. A kapısının isteği anahtarı alır, deftere bakar: "kullanılmamış".
+2. Deftere "kullanıldı, saat 19.02, okutan şu kişi" yazar ve anahtarı bırakır. A kapısında "Geçerli" çıkar.
+3. B kapısının isteği anahtarı alır, deftere **şimdi** bakar: "kullanıldı". B kapısında "Zaten kullanıldı" çıkar.
+
+Bu beklemeyi görevli fark etmez, saniyeden çok daha kısadır. Anahtarın adı veritabanında **kilit**tir.
+
+**Hangi kapı kazanır?** Anahtarı önce alan. Bu, düğmeye önce basan olmayabilir, çünkü birinin interneti daha yavaş olabilir. Önemli olan kazananın her zaman tek olmasıdır.
+
+**Site kimin gerçek sahip olduğunu bilir mi?** Hayır. Mehmet önce okuttuysa Mehmet girer. "Zaten kullanıldı" ekranında bu yüzden ad ve ilk giriş saati yazar: görevli kimliğe bakıp durumu anlayabilir.
+
+**İnternet yavaşsa?** Bilet okutulmuş ama "Geçerli" cevabı yolda kaybolmuş olabilir. Ekranda gri "Bağlantı yok" çıkar. Görevli yeniden dener ve "Zaten kullanıldı, Ayşe, 10 saniye önce" görür. Saat çok yakınsa ve karşısındaki Ayşe'yse, o kaydı büyük ihtimalle az önce kendisi açmıştır.
+
+**Aynı anda iptal gelirse?** Okutma başlangıçtan 2 saat önce açılır, o sırada kayıt da iptal edilebilir. İptal de aynı anahtarı bekler, yine yalnızca biri olur: okutma önceyse iptal reddedilir, iptal önceyse kapıda "İptal edilmiş" çıkar.
+
+**Neden iki kilit var?** Önce etkinlik, sonra bilet kilitlenir. Herkes aynı sırayla kilitlemezse biri etkinliği, diğeri bileti tutup birbirini sonsuza kadar bekleyebilir.
+
+**Gerçekten çalıştığını nasıl biliyoruz?** Test aynı bileti 10 ayrı bağlantıdan aynı anda okutur.
+
+| | "Geçerli" çıkan |
+|---|---|
+| Kilit varken | 1 okutma |
+| Kilit geçici olarak kaldırılınca | 10 okutma, test kaldı |
+
+Kod: `kapi/islemler.ts` içindeki `okut` ve `biletiKullan`. Test: `tests/kapi.test.ts`.

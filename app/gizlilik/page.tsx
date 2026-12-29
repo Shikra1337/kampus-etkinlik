@@ -29,6 +29,10 @@ export default function GizlilikSayfasi() {
           rastgele kodu. Yerini ayırmak ve seni kapıda tanımak için kullanılır. QR kodunda adın yazmaz.
         </li>
         <li>
+          <strong>Kapıdaki girişin:</strong> biletinin okutulduğu saat ve okutan kulüp yetkilisi. Aynı
+          biletin iki kez kullanılmasını önlemek için tutulur.
+        </li>
+        <li>
           <strong>Oturum:</strong> giriş zamanın, IP adresin ve tarayıcı bilgin. Oturumunu açık
           tutmak ve kötüye kullanımı fark etmek için kullanılır.
         </li>
@@ -40,6 +44,12 @@ export default function GizlilikSayfasi() {
       <p>
         Google şifreni görmeyiz. Google hesabındaki e-postalara, dosyalara ya da kişilere erişmeyiz.
         Öğrenci numarası, telefon ve bölüm istemeyiz. Bilgilerini satmayız.
+      </p>
+
+      <h2>Kimler görür?</h2>
+      <p>
+        Kaydolduğun etkinliğin kulüp yetkilileri biletteki adını, girip girmediğini ve giriş saatini görür.
+        E-postanı ve biletinin kodunu görmezler. Başka öğrenciler kaydolduğunu göremez.
       </p>
 
       <h2>Nerede tutulur?</h2>

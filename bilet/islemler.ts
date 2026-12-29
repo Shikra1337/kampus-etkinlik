@@ -5,7 +5,7 @@ import { getDb } from "../db/index.ts";
 import { event, ticket } from "../db/schema.ts";
 import { kimlikMi } from "../etkinlik/islemler.ts";
 import { asamaBul } from "../etkinlik/kurallar.ts";
-import { yeniKisaKod, yeniToken } from "./kodlar.ts";
+import { kodsuzHata, yeniKisaKod, yeniToken } from "./kodlar.ts";
 
 /** `acik`: kapıda gösterilebilir. Kodlar yalnızca bu durumda verilir. */
 export type BiletDurumu = "acik" | "kullanildi" | "bitti" | "iptal" | "etkinlikIptal" | "kaldirildi";
@@ -160,7 +160,7 @@ export async function koduYenile(biletId: string, kisiId: string, kisaKodUret = 
         // Güncellemede "çakışırsa yazma" seçeneği yoktur ve hata, transaction'ı kullanılmaz yapar. İçteki transaction
         // bir kayıt noktasıdır: hata olunca yalnızca oraya dönülür, kilitler durur, yeni kod denenebilir.
         await tx.transaction((ic) =>
-          ic.update(ticket).set({ qrToken: yeniToken(), shortCode }).where(eq(ticket.id, satir.bilet.id)),
+          kodsuzHata(ic.update(ticket).set({ qrToken: yeniToken(), shortCode }).where(eq(ticket.id, satir.bilet.id))),
         );
         return "tamam";
       } catch (hata) {

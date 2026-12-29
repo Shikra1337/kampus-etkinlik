@@ -58,6 +58,18 @@ export default async function EtkinlikSayfasi({ params }: PageProps<"/etkinlik/[
           }
         />
       )}
+      {asama !== "taslak" && (
+        <div className="flex flex-wrap gap-3">
+          {iptalEdilebilir(asama) && (
+            <Button asChild>
+              <Link href={`/etkinlik/${id}/okut`}>Bilet okut</Link>
+            </Button>
+          )}
+          <Button asChild variant="outline">
+            <Link href={`/etkinlik/${id}/katilimcilar`}>Katılımcılar</Link>
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-3 empty:hidden">
         {asama === "taslak" && (
           <OnayliDugme ana eylem={taslakYayinla.bind(null, id, surum)} dugme="Yayınla" neyi={baslik} soru="Etkinlik yayınlansın mı?">

@@ -64,6 +64,13 @@
       "when": 1798485994773,
       "tag": "0008_qr_bilet",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798547678123,
+      "tag": "0009_okutma",
+      "breakpoints": true
     }
   ]
 }

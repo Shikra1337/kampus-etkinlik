@@ -12,11 +12,15 @@ import {
   type EtkinlikAdresi,
   type EtkinlikHatalari,
 } from "../../etkinlik/kurallar.ts";
+import { turkiyeSaati } from "../../etkinlik/zaman.ts";
 import { girisGerekli } from "../../giris/oturum.ts";
 import { etkinlikYetkilisiGerekli, kulupYetkilisiGerekli } from "../../kulup/yetki.ts";
 
-/** `hatalar` kutuların altında, `hata` düğmenin üstünde görünür. */
-export type EtkinlikDurumu = { hatalar?: EtkinlikHatalari; hata?: string };
+/** Formdaki saatler, Türkiye saatiyle. */
+export type Saatler = { baslangic: string; bitis: string };
+
+/** `hatalar` kutuların altında, `hata` düğmenin üstünde görünür. `kilitliSaatler` gelirse form saatleri kapatır. */
+export type EtkinlikDurumu = { hatalar?: EtkinlikHatalari; hata?: string; kilitliSaatler?: Saatler };
 
 export async function taslakEkle(kulupId: string, _onceki: EtkinlikDurumu, form: FormData): Promise<EtkinlikDurumu> {
   const { kisiId } = await kulupYetkilisiGerekli(kulupId);
@@ -35,6 +39,11 @@ const KILITLI: Partial<Record<Asama, string>> = {
   iptal: "Bu etkinlik iptal edildi, artık değiştirilemez.",
 };
 
+const saatleriKilitle = ({ baslangic, bitis }: { baslangic: Date; bitis: Date }): EtkinlikDurumu => ({
+  kilitliSaatler: { baslangic: turkiyeSaati(baslangic), bitis: turkiyeSaati(bitis) },
+  hata: "Bu sırada ilk bilet okutuldu, saat artık değiştirilemez. Saatler eski haline döndü, diğer yazdıkların duruyor. Kaydetmek için düğmeye yeniden bas.",
+});
+
 /** `surum`: formun dayandığı sürüm. */
 export async function etkinlikDuzelt(
   id: string,
@@ -46,6 +55,12 @@ export async function etkinlikDuzelt(
   // Başlamış etkinlikte "başlangıç geçmişte olamaz" yerine asıl neden yazılsın.
   const kilitli = KILITLI[etkinlik.asama];
   if (kilitli) return { hata: kilitli };
+  // Saat kilitliyken "bitiş başlangıçtan sonra olmalı" gibi düzeltilemeyecek bir hata yazmasın.
+  const saatler = saatleriKilitle(etkinlik);
+  if (etkinlik.girdi > 0 && etkinlik.surum === surum) {
+    const { baslangic, bitis } = saatler.kilitliSaatler!;
+    if (form.get("baslangic") !== baslangic || form.get("bitis") !== bitis) return saatler;
+  }
   const kontrol = etkinlikKontrol(form);
   if ("hatalar" in kontrol) return kontrol;
   const sonuc = await islemler.etkinlikDuzelt(id, kisiId, surum, kontrol.bilgi);
@@ -57,6 +72,7 @@ export async function etkinlikDuzelt(
     };
   }
   if (typeof sonuc === "object") {
+    if (sonuc.saatler) return saatleriKilitle(sonuc.saatler);
     return { hatalar: { kontenjan: `Şu an ${sonuc.kayitli} kişi kayıtlı, kontenjan bundan az olamaz.` } };
   }
   if (sonuc !== "tamam") return { hata: KILITLI[sonuc] };

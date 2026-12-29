@@ -47,6 +47,7 @@ export default async function EtkinlikDuzenleSayfasi({ params }: PageProps<"/etk
           renk: etkinlik.renk,
           gorunurluk: etkinlik.gorunurluk,
         }}
+        saatKilitli={etkinlik.girdi > 0}
         dugme="Kaydet"
       />
     </main>

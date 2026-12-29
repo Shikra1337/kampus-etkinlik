@@ -172,6 +172,9 @@ export const ticket = pgTable(
       .unique()
       .default(sql`encode(substr(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())), 1, 20), 'hex')`),
     shortCode: text("short_code").notNull().unique().default(sql`ticket_new_short_code()`),
+    // Kapıda ne zaman ve hangi yetkilinin okuttuğu (kapi/islemler.ts). Kullanılmamış bilette boştur.
+    usedAt: zaman("used_at"),
+    usedBy: text("used_by").references(() => user.id, { onDelete: "set null" }),
   },
   (tablo) => [
     // Kişinin bir etkinlikte iptal edilmemiş en fazla bir bileti olur. Etkinliğin biletleri de bununla sayılır.

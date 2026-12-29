@@ -1,7 +1,6 @@
 // Kayıt, kayıt iptali ve kod yenileme (SPEC.md, 3.1 ve 3.3). Yarış testlerinde her istek ayrı bir sunucudan ve ayrı bir bağlantıdan gelir.
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Pool } from "@neondatabase/serverless";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { dogrudanAdres } from "../db/adres.ts";
 import { club, clubMember, event, ticket, user } from "../db/schema.ts";
@@ -16,8 +15,8 @@ import {
 import { yerYazisi, type EtkinlikBilgisi } from "../etkinlik/kurallar.ts";
 import { kulupAdiAnahtari } from "../kulup/kurallar.ts";
 import { testAyari, testGirisi } from "./test-girisi.ts";
+import { havuzu, yarisAraclari, type Istek, type Sunucu } from "./yaris.ts";
 
-const havuzu = (db: unknown) => (db as { $client: Pool }).$client;
 const dakikaSonra = (dakika: number) => new Date(Date.now() + dakika * 60_000);
 const yeniKod = () => randomBytes(20).toString("hex");
 const BILGI: EtkinlikBilgisi = {
@@ -74,83 +73,7 @@ const biletYaz = (eventId: string, ...biletler: Partial<typeof ticket.$inferInse
 
 // Her test birçok sorguyu sırayla yapar, yavaş ağda uzun sürer. Birlikte çalışırlar, hepsi uzamaz.
 describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
-  type Sunucu = Awaited<ReturnType<typeof sunucuYukle>>;
-  type Istek<S> = (sunucu: Sunucu) => Promise<S>;
-
-  /** Uygulama kodunun ayrı yüklenmiş kopyası: Vercel'deki ayrı bir sunucu gibi kendi veritabanı bağlantısı vardır. */
-  async function sunucuYukle() {
-    vi.resetModules();
-    const islemler = await import("../etkinlik/islemler.ts");
-    const { kaydiIptalEt, koduYenile } = await import("../bilet/islemler.ts");
-    const { getDb } = await import("../db/index.ts");
-    return { ...islemler, kaydiIptalEt, koduYenile, db: getDb() };
-  }
-  let sonYukleme: Promise<unknown> = Promise.resolve();
-  /** Kopyaları sırayla yükler (yoksa parçaları karışır), birlikte bağlar. `pidler` PostgreSQL'deki numaralarıdır. */
-  async function sunucularla<S>(sayi: number, yap: (sunucular: Sunucu[], pidler: number[]) => Promise<S>): Promise<S> {
-    const sunucular = await Promise.all(
-      Array.from({ length: sayi }, () => {
-        const yukleme = sonYukleme.then(sunucuYukle);
-        sonYukleme = yukleme;
-        return yukleme;
-      }),
-    );
-    try {
-      const yanitlar = await Promise.all(sunucular.map(({ db }) => db.execute(sql`select pg_backend_pid() as pid`)));
-      const pidler = yanitlar.map(({ rows }) => Number(rows[0].pid));
-      expect(new Set(pidler).size, "bağlantılar gerçekten ayrı olmalı").toBe(sayi);
-      return await yap(sunucular, pidler);
-    } finally {
-      await Promise.all(sunucular.map(({ db }) => havuzu(db).end()));
-    }
-  }
-
-  /** Her isteği ayrı sunucudan aynı anda gönderir. */
-  const bekletmeden = <S>(_etkinlikId: string, istekler: Istek<S>[]) =>
-    sunucularla(istekler.length, (sunucular) => Promise.all(istekler.map((istek, i) => istek(sunucular[i]))));
-
-  /**
-   * Bundan başka, bir sunucu da etkinlik satırını tutar. İsteklerin hepsi veritabanına ulaşıp o satırı beklemeye
-   * başlayınca satırı bırakır. `sirayla`: istekler sıraya verildikleri gibi girer. `degisen` etkinliğe, `biletDegisen`
-   * biletlerine bırakmadan hemen önce yazılır.
-   */
-  const birlikte = <S>(
-    etkinlikId: string,
-    istekler: Istek<S>[],
-    {
-      sirayla = false,
-      degisen,
-      biletDegisen,
-    }: {
-      sirayla?: boolean;
-      degisen?: Partial<typeof event.$inferInsert>;
-      biletDegisen?: Partial<typeof ticket.$inferInsert>;
-    } = {},
-  ) =>
-    sunucularla(istekler.length + 1, async ([tutan, ...sunucular], [, ...pidler]) => {
-      const isler: Promise<S>[] = [];
-      const hepsiBekliyor = () =>
-        vi.waitFor(
-          async () => {
-            const { rows } = await t.db.execute(
-              sql`select count(*)::int as sayi from pg_stat_activity where pid in ${pidler} and wait_event_type = 'Lock'`,
-            );
-            expect(rows[0].sayi).toBe(isler.length);
-          },
-          { timeout: 20_000, interval: 100 },
-        );
-      await tutan.db.transaction(async (tx) => {
-        await tx.select().from(event).where(eq(event.id, etkinlikId)).for("update");
-        for (const [i, istek] of istekler.entries()) {
-          isler.push(istek(sunucular[i]));
-          if (sirayla) await hepsiBekliyor();
-        }
-        await hepsiBekliyor();
-        if (degisen) await tx.update(event).set(degisen).where(eq(event.id, etkinlikId));
-        if (biletDegisen) await tx.update(ticket).set(biletDegisen).where(eq(ticket.eventId, etkinlikId));
-      });
-      return Promise.all(isler);
-    });
+  const { sunucularla, bekletmeden, birlikte } = yarisAraclari(() => t.db);
 
   // Kalabalık testler çok bağlantı açar, bu yüzden sırayla çalışır.
   test.each([
@@ -288,6 +211,8 @@ describe("kayıt", { concurrent: true, timeout: 120_000 }, () => {
         endsAt: BILGI.bitis,
         qrToken: expect.any(String),
         shortCode: expect.any(String),
+        usedAt: null,
+        usedBy: null,
       },
     ]);
     expect(await etkinligiGetir(once.id, kisi.id)).toMatchObject({ yer: "Amfi 2", biletAdi: kisi.ad, kayitli: 1 });
