@@ -1,37 +1,18 @@
 // Bilet sayfası ve Biletlerim (SPEC.md, 3.2). Kodların üretimi tests/bilet.test.ts'te denenir.
 import { randomBytes, randomUUID } from "node:crypto";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import jsQR from "jsqr";
 import { kisaKodYazisi } from "../../bilet/kodlar.ts";
 import { event, ticket } from "../../db/schema.ts";
 import { biletAc, bulunamadi, dugme, kulupAc, link, taslakAc, type T } from "./etkinlik.ts";
 import { cerez, ISTEMCILER, sayfaIste, yanitinIcerigi } from "./istek.ts";
 import { test } from "./oturum.ts";
+import { qrOku } from "./qr.ts";
 
 const yayinla = (t: T, clubId: string, title: string, degisen: Partial<typeof event.$inferInsert> = {}) =>
   taslakAc(t, clubId, title, { status: "yayinda", ...degisen });
 const qr = (page: Page) => page.getByRole("img", { name: "Biletin QR kodu" }).filter({ visible: true });
 const UYARI = "Bu kodu kimseyle paylaşma. İlk okutan girer, bilet bir daha kullanılamaz.";
-
-/** Ekranın görüntüsünü alıp QR'ı bir telefon gibi okur. Görüntünün noktalarını boş bir sayfada tarayıcı çıkarır. */
-async function qrOku(page: Page, hedef: Page | Locator) {
-  const goruntu = (await hedef.screenshot()).toString("base64");
-  const bos = await page.context().newPage();
-  const { noktalar, en, boy } = await bos.evaluate(async (veri) => {
-    const resim = new Image();
-    resim.src = `data:image/png;base64,${veri}`;
-    await resim.decode();
-    const tuval = new OffscreenCanvas(resim.width, resim.height).getContext("2d")!;
-    tuval.drawImage(resim, 0, 0);
-    const { data } = tuval.getImageData(0, 0, resim.width, resim.height);
-    let yazi = "";
-    for (let i = 0; i < data.length; i += 8192) yazi += String.fromCharCode(...data.subarray(i, i + 8192));
-    return { noktalar: btoa(yazi), en: resim.width, boy: resim.height };
-  }, goruntu);
-  await bos.close();
-  return jsQR(new Uint8ClampedArray(Buffer.from(noktalar, "base64")), en, boy);
-}
 
 test("kaydolan kişi yeşil kutudan biletini açar; ekrandaki QR okununca yalnızca token çıkar, dışarıya istek gitmez", async ({
   page,

@@ -26,7 +26,39 @@ Sonra <http://localhost:3000> adresini aç.
 | `CONTACT_EMAIL` | Gizlilik sayfasında görünen e-posta. Koda, dokümanlara ve commit'lere yazılmaz |
 
 - `npm run giris:kontrol`: ayarları değerlerini göstermeden kontrol eder
-- Vercel önizlemelerinde giriş kapalıdır.
+- Vercel önizlemelerinde giriş kapalıdır. Yalnızca `test` adresinde açıktır.
+
+## Telefonda deneme: `test` adresi
+
+Kamera yalnızca `https` adreste açılır, bu yüzden telefonda `test` branch'inin sabit adresi kullanılır:
+<https://kampus-etkinlik-git-test-yce3.vercel.app>
+
+- Geliştirme veritabanını kullanır. Denediklerin yayını etkilemez.
+- Vercel ilk açılışta giriş ister, Vercel hesabınla bir kez girersin. Başkaları açamaz.
+- `test` branch'i `main`'e merge edilmez, üzerinde çalışılmaz.
+
+**Yeni bir adımı göndermek:** denenecek branch açıkken ve commit'ler atılmışken:
+
+1. Adımda yeni migration varsa önce geliştirme veritabanında çalıştır, önizleme derlemesi çalıştırmaz:
+
+   ```powershell
+   npm.cmd run db:migrate
+   ```
+
+2. Açık branch'in son commit'ini `test`e gönder:
+
+   ```powershell
+   git push --force origin "$(git commit-tree 'HEAD^{tree}' -p HEAD -m 'test adresi'):refs/heads/test"
+   ```
+
+   Aynı kodu taşıyan yeni bir commit gönderir, çünkü Vercel daha önce derlediği commit'i `test` için yeniden derlemez.
+   `--force` yalnızca `test`teki eski denemenin yerine geçer, kendi branch'in değişmez.
+
+3. Vercel'de **Deployments** sayfasında `test` satırı **Ready** olunca adresi telefonda yenile.
+
+**Ayarları** (Vercel, Settings, Environment Variables): dört giriş ayarı Preview ortamında, yalnızca `test` branch'i için tanımlıdır.
+`BETTER_AUTH_URL` yukarıdaki adrestir, `BETTER_AUTH_SECRET` yalnızca buraya aittir, Google kimliği ve gizli anahtarı geliştirme istemcisinindir.
+Yayının değerleri buraya yazılmaz. Ayar eksikse ya da başka bir önizlemede de varsa derleme durur.
 
 ## Testler
 

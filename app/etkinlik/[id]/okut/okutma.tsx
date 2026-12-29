@@ -7,6 +7,7 @@ import type { OkutmaCevabi, Sayac } from "../../../../kapi/kurallar.ts";
 import { Button } from "../../../../tasarim/ui/button.tsx";
 import { Input } from "../../../../tasarim/ui/input.tsx";
 import { kapaliOkutmayiTazele, okutmaSayaci } from "../../eylemler.ts";
+import { Kamera, type OkunanQrlar } from "./kamera.tsx";
 
 type Cevap = OkutmaCevabi | { sonuc: "baglanti" };
 type BiletSonucu = Exclude<Cevap["sonuc"], "kapali" | "giris" | "yok">;
@@ -72,8 +73,14 @@ export function KapaliyiTazele({ etkinlikId }: { etkinlikId: string }) {
 /** Bu sırada bilet okutulduysa ekrandaki sayı daha yenidir. */
 const yenisi = (gelen: Sayac) => (ekrandaki: Sayac) => (gelen.girdi >= ekrandaki.girdi ? gelen : ekrandaki);
 
-/** Kodun yazıldığı alan ve sonucu. İkisi aynı anda görünmez, "Sıradaki"ye basmadan yeni bilet okutulmaz. */
+/**
+ * Kamera ya da kod alanı, sonra sonucu. Sonuç ekrandayken ikisi de görünmez, "Sıradaki"ye basmadan yeni bilet
+ * okutulmaz. İkisi de aynı işlemi kullanır.
+ */
 export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac: Sayac }) {
+  const [kamerada, setKamerada] = useState(true);
+  /** Kameranın neden açılamadığı. Görevli kod alanına kendisi geçtiyse boştur. */
+  const [neden, setNeden] = useState("");
   const [kod, setKod] = useState("");
   const [cevap, setCevap] = useState<Cevap | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
@@ -88,19 +95,32 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
   const alan = useRef<HTMLInputElement>(null);
   /** Cevabı beklenen istek. Sayfadan çıkılınca boşalır, geç gelen cevap buradan anlaşılır. */
   const bekleyen = useRef<AbortController | null>(null);
+  /** "Yeniden dene" bunu yeniden gönderir. */
+  const sonKod = useRef("");
+  const okunanlar = useRef<OkunanQrlar>(new Map());
 
   // Next, çıkılan sayfayı gizleyip saklar; tarayıcı da başka siteye geçilince saklayabilir (pagehide). Ekran çıkarken
   // boşaltılır, yoksa görevli dönünce eski "Geçerli"yi sıradaki biletin sonucu sanardı. Telefon kilitlenince ya da
   // başka uygulamaya geçince bunların hiçbiri olmaz, sonuç ekranda kalır.
   useLayoutEffect(() => {
     const bosalt = () => {
+      // Sonucu hiç görülmeyen bilet, dönünce hemen yeniden okunabilsin.
+      if (bekleyen.current) okunanlar.current.clear();
       bekleyen.current?.abort();
       bekleyen.current = null;
       setKod("");
       setCevap(null);
       setBekliyor(false);
     };
-    const hazirla = () => alan.current?.focus();
+    const kamerayaDon = () => {
+      setKamerada(true);
+      setNeden("");
+    };
+    const hazirla = (olay?: PageTransitionEvent) => {
+      // Çıkarken değil dönünce: sayfa kapanırken kamera yeniden açılmasın.
+      if (olay?.persisted) kamerayaDon();
+      alan.current?.focus();
+    };
     // Tarayıcı ekranı bu olaydan hemen sonra saklar, boş hali o ana kadar çizilmiş olmalıdır.
     const cik = () => flushSync(bosalt);
     hazirla();
@@ -110,27 +130,31 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
       window.removeEventListener("pagehide", cik);
       window.removeEventListener("pageshow", hazirla);
       bosalt();
+      kamerayaDon();
     };
   }, []);
 
-  async function gonder() {
-    if (!kod.trim()) return alan.current?.focus();
+  async function gonder(gonderilen: string) {
     // Düğmeye hızlıca iki kez basılırsa ikinci istek, geçerli bileti "zaten kullanıldı" gösterirdi.
     if (bekleyen.current) return;
     const istek = new AbortController();
     bekleyen.current = istek;
+    sonKod.current = gonderilen;
     setCevap(null);
     setBekliyor(true);
-    const gelen = await okut(etkinlikId, kod, istek);
+    const gelen = await okut(etkinlikId, gonderilen, istek);
     // Bu sırada sayfadan çıkıldı.
     if (bekleyen.current !== istek) return;
     bekleyen.current = null;
     // Oturum bitti ya da yetki alındı: gerisini sunucunun açacağı sayfa anlatır.
     if (gelen.sonuc === "giris") return window.location.assign(girisYolu(`/etkinlik/${etkinlikId}/okut`));
     if (gelen.sonuc === "yok") return window.location.reload();
-    setBekliyor(false);
-    setCevap(gelen);
-    if ("sayac" in gelen) setSayac(gelen.sayac);
+    // Hemen çizilir, kamera arada bir kare daha okuyamaz.
+    flushSync(() => {
+      setBekliyor(false);
+      setCevap(gelen);
+      if ("sayac" in gelen) setSayac(gelen.sayac);
+    });
   }
 
   function siradaki() {
@@ -142,6 +166,11 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
     alan.current?.focus();
   }
 
+  function elleYaz() {
+    flushSync(() => setKamerada(false));
+    alan.current?.focus();
+  }
+
   if (cevap?.sonuc === "kapali") {
     return (
       <>
@@ -150,14 +179,30 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
       </>
     );
   }
-  if (cevap && cevap.sonuc !== "giris" && cevap.sonuc !== "yok") {
+  const sonuc = cevap && cevap.sonuc !== "giris" && cevap.sonuc !== "yok" ? cevap : null;
+  // Sonuç ekrandayken kamera açık kalır ama okumaz. Kapansaydı "Sıradaki" her seferinde açılmasını beklerdi.
+  const kamera = kamerada && (
+    <Kamera
+      key="kamera"
+      gizli={sonuc !== null}
+      bekliyor={bekliyor}
+      okunanlar={okunanlar}
+      okundu={(okunan) => void gonder(okunan)}
+      acilamadi={(yazi) => {
+        setKamerada(false);
+        setNeden(yazi);
+      }}
+    />
+  );
+  if (sonuc) {
     return (
       <>
         <SayacYazisi {...sayac} />
-        <Sonuc cevap={cevap} />
+        {kamera}
+        <Sonuc cevap={sonuc} />
         <div className="sticky bottom-0 flex flex-col gap-3 bg-white pt-1 pb-5">
-          {cevap.sonuc === "baglanti" && (
-            <Button variant="outline" onClick={gonder} className="min-h-14 text-lg">
+          {sonuc.sonuc === "baglanti" && (
+            <Button variant="outline" onClick={() => void gonder(sonKod.current)} className="min-h-14 text-lg">
               Yeniden dene
             </Button>
           )}
@@ -168,13 +213,30 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
       </>
     );
   }
+  if (kamerada) {
+    return (
+      <>
+        <SayacYazisi {...sayac} />
+        {kamera}
+        <Button variant="outline" onClick={elleYaz} className="min-h-14 text-lg">
+          Kodu elle yaz
+        </Button>
+      </>
+    );
+  }
   return (
     <>
       <SayacYazisi {...sayac} />
+      {neden && (
+        <p role="status" className="rounded-2xl bg-muted px-4 py-3 font-medium">
+          {neden}
+        </p>
+      )}
       <form
         onSubmit={(olay) => {
           olay.preventDefault();
-          void gonder();
+          if (kod.trim()) void gonder(kod);
+          else alan.current?.focus();
         }}
         className="flex flex-col gap-3"
       >
@@ -204,6 +266,18 @@ export function Okutma({ etkinlikId, ilkSayac }: { etkinlikId: string; ilkSayac:
           {bekliyor ? "Kontrol ediliyor…" : "Kontrol et"}
         </Button>
       </form>
+      <Button
+        variant="outline"
+        disabled={bekliyor}
+        onClick={() => {
+          setKod("");
+          setNeden("");
+          setKamerada(true);
+        }}
+        className="min-h-14 text-lg"
+      >
+        Kamerayla okut
+      </Button>
     </>
   );
 }

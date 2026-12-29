@@ -46,7 +46,7 @@ export type GirisAyari = {
   googleGizli: string;
 };
 
-/** Ayarlar tam değilse null döner: o adreste giriş kapalıdır (örneğin Vercel önizlemeleri). */
+/** Ayarlar tam değilse null döner: o adreste giriş kapalıdır (örneğin `test` dışındaki Vercel önizlemeleri). */
 export function girisAyari(ortam: Ortam): GirisAyari | null {
   if (girisSorunlari(ortam).length > 0) return null;
   return {
@@ -77,30 +77,40 @@ export async function googleIstemcisiDogruMu(ayar: GirisAyari): Promise<boolean>
   return error !== "invalid_client" && error !== "unauthorized_client";
 }
 
+/** Telefonda deneme adresi. Vercel'in önizlemelerinden yalnızca bunda giriş açıktır. */
+const testAdresiMi = (ortam: Ortam) => ortam.VERCEL_ENV === "preview" && ortam.VERCEL_GIT_COMMIT_REF === "test";
+
 /**
- * Vercel derlemesinden önce çalışır. Yayında giriş ayarları ve iletişim adresi doğru olmalıdır,
- * önizlemede giriş ayarı bulunmamalıdır.
+ * Vercel derlemesinden önce çalışır. Yayında giriş ayarları ve iletişim adresi, `test` branch'inde giriş ayarları
+ * doğru olmalıdır. Diğer önizlemelerde giriş ayarı bulunmamalıdır.
  * Hata derlemeyi durdurur, eski site yayında kalır.
  */
 export async function girisDerlemeDenetimi(
   ortam: Ortam,
   dogruMu = googleIstemcisiDogruMu,
 ): Promise<string> {
-  if (ortam.VERCEL_ENV !== "production") {
+  const test = testAdresiMi(ortam);
+  if (ortam.VERCEL_ENV !== "production" && !test) {
     const fazla = GIRIS_ADLARI.filter((ad) => ortam[ad]);
     if (fazla.length > 0) {
-      throw new Error(`Giriş ayarları yalnızca Production'da durmalı. Fazla olan: ${fazla.join(", ")}`);
+      throw new Error(`Giriş ayarları yalnızca Production'da ve Preview'un test branch'inde durmalı. Fazla olan: ${fazla.join(", ")}`);
     }
     return "Önizleme derlemesi: giriş kapalı.";
   }
   const sorunlar = girisSorunlari(ortam);
-  if (ortam.BETTER_AUTH_URL && !ortam.BETTER_AUTH_URL.startsWith("https://")) {
-    sorunlar.push("BETTER_AUTH_URL: yayında https:// ile başlamalı");
+  if (test) {
+    // Yayının ayarları buraya kopyalandıysa adres tutmaz. Branch'in adresi gizli değildir, mesajda yazabilir.
+    const adres = `https://${ortam.VERCEL_BRANCH_URL}`;
+    if (ortam.BETTER_AUTH_URL !== adres) sorunlar.push(`BETTER_AUTH_URL: test branch'inde ${adres} olmalı`);
+  } else {
+    if (ortam.BETTER_AUTH_URL && !ortam.BETTER_AUTH_URL.startsWith("https://")) {
+      sorunlar.push("BETTER_AUTH_URL: yayında https:// ile başlamalı");
+    }
+    if (!iletisimEpostasi(ortam)) sorunlar.push(ILETISIM_SORUNU);
   }
-  if (!iletisimEpostasi(ortam)) sorunlar.push(ILETISIM_SORUNU);
   if (sorunlar.length > 0) throw new Error(`Giriş ayarları hatalı:\n${sorunlar.join("\n")}`);
   if (!(await dogruMu(girisAyari(ortam)!))) {
     throw new Error("Google, GOOGLE_CLIENT_ID ile GOOGLE_CLIENT_SECRET çiftini kabul etmedi.");
   }
-  return "Production derlemesi: giriş ayarları doğru.";
+  return `${test ? "test adresinin" : "Production"} derlemesi: giriş ayarları doğru.`;
 }

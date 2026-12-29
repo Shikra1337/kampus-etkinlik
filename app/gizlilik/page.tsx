@@ -33,6 +33,10 @@ export default function GizlilikSayfasi() {
           biletin iki kez kullanılmasını önlemek için tutulur.
         </li>
         <li>
+          <strong>Kapıdaki kamera:</strong> kulüp yetkilisi biletini telefonunun kamerasıyla okutabilir. Görüntü
+          yalnızca o telefonda, QR kodunu okumak için işlenir. Kaydedilmez ve hiçbir yere gönderilmez.
+        </li>
+        <li>
           <strong>Oturum:</strong> giriş zamanın, IP adresin ve tarayıcı bilgin. Oturumunu açık
           tutmak ve kötüye kullanımı fark etmek için kullanılır.
         </li>

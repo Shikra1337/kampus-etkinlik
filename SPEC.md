@@ -294,6 +294,8 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Test için oturum açma yöntemi yayında kullanılır | Uygulamada test girişi yoktur; oturumu yalnızca `tests/` içindeki yardımcı, test veritabanında açar | 1.3: test oturumu başka anahtar ve veritabanıyla çalışan sitede reddedilir |
 | Testler gerçek veriyi siler ya da bozar | Ayrı test veritabanı; adı `_test` ile bitmiyorsa testler başlamaz | 1.2: yanlış veritabanıyla testler durur |
 | Önizleme sürümü yayın verisine ulaşır | Yayın bağlantısı Vercel'de yalnızca Production ortamında tanımlıdır | 1.2: Vercel ortam ayarları gösterilir |
+| Kamera görüntüsü ya da başka QR'ların içindeki yazı dışarı çıkar | Görüntü telefonda okunur, sunucuya yalnızca token biçimindeki yazı gider | 4.2: okutma isteğinde menü QR'ının yazısı yoktur, dışarıya istek gitmez |
+| Yayının giriş ayarları önizlemede kullanılır | Ayarlar yalnızca `test` branch'ine verilir, derlemedeki kontrol gerisini durdurur | 4.2: başka branch'te ayar varsa ya da adres yayınınkiyse derleme durur |
 | Şifre ve anahtarlar GitHub'a gider | `.env.local` git dışında, Claude'a okuma yasağı | 1.1b: `git check-ignore` ve deny kuralı gösterilir |
 
 ---
@@ -712,39 +714,63 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 - `docs/ogrendiklerim.md` dosyasına "Aynı bilet iki kapıda aynı anda okutulursa ne olur?" notu eklenir.
 - Gizlilik sayfasına giriş saati, okutan yetkilinin kaydı ve katılımcı listesini kimin gördüğü eklenir.
 
-- [ ] Test: aynı anda iki okutmadan yalnızca biri "geçerli" olur.
-- [ ] Test: okutma ve kod yenileme aynı anda gelince yalnızca biri kabul edilir.
-- [ ] Test: okutma ve bilet iptali aynı anda gelince yalnızca biri kabul edilir.
-- [ ] Test: istek kilidi beklerken yetki alınır, etkinlik biter, iptal edilir ya da kaldırılırsa okutma yapılmaz.
-- [ ] Test: token da kısa kod da kabul edilir; kısa kod küçük harfle, boşluklu ve tireli çalışır.
-- [ ] Test: okutmanın saati ve okutan kişi kaydedilir; ikinci okutma bunları değiştirmez.
-- [ ] Test: başka etkinliğin biletinde ad ve etkinlik cevapta yoktur; bilet kodu adreste ve hata metninde yoktur.
-- [ ] Kanıt: bilet okutulurken sunucunun çıktısında bilet kodu yoktur.
-- [ ] Test: her sonuçta renk, simge ve yazı vardır; "Sıradaki" boş ve yazmaya hazır alan getirir; çift basış tek istek gönderir.
-- [ ] Test: kopan, cevapsız kalan ve bozuk cevapta gri sonuç çıkar, sonraki bilet beklemeden okutulur; yeniden denenince "zaten kullanıldı" ve ad yazar.
-- [ ] Test: sayaçta kayıtlı kişi sayısı yazar ve başka görevlinin okuttukları da yansır.
-- [ ] Test: okutma kapalıyken ne zaman açılacağı ya da neden kapalı olduğu yazar.
-- [ ] Test: her sonuçtan (yeşil, sarı, kırmızı, gri, "Okutma kapalı") ya da yarım yazılmış koddan sonra sayfadan çıkıp linkle, geri ve ileri tuşlarıyla dönünce boş ve hazır alan ve güncel sayaç gelir; eski sonuç hiçbir karede görünmez.
-- [ ] Test: cevap beklenirken çıkılırsa istek bırakılır, dönünce düğme takılı kalmaz ve geç gelen cevap çıkmaz.
-- [ ] Test: telefon kilitlenip açılınca ya da başka uygulamadan dönünce sonuç kalır; tarayıcı sayfayı başka siteye geçilirken saklarsa sonuç önce silinir.
-- [ ] Test: okutma kapalıyken açılan sayfaya, okutma açıldıktan sonra geri tuşuyla dönülünce kod alanı gelir.
-- [ ] Test: form açıkken ilk bilet okutulursa yazılanlar kaybolmaz, saat değiştirilemez, kalanı kaydedilir.
-- [ ] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
-- [ ] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
-- [ ] Test: yetkisiz kişi okutamaz; 2 saatten erken ve bitişten sonra okutulamaz.
-- [ ] Test: kaldırılan etkinliğin bileti okutulamaz; okutma ve kaldırma aynı anda gelince de etkinlik kaldırılmış kalır.
-- [ ] Test: kullanılmış bilet iptal edilemez ve kodu yenilenemez; ilk okutmadan sonra saat kilitlidir.
-- [ ] Test: katılımcı listesi e-posta, token ve kısa kod içermez; başka kulübe, yöneticiye ve öğrenciye açılmaz.
-- [ ] Test: liste Türkçe alfabe sırasındadır, iptal edilen bileti göstermez; biten ve iptal edilen etkinlikte açılır, kaldırılanda açılmaz.
-- [ ] Kanıt: "Bilet okut" sayfası ve bütün sonuçları, katılımcı listesi ve saatleri kilitli formun telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: aynı kodu iki kez girer, "zaten kullanıldı" ve geçen süreyi görürsün.
+- [x] Test: aynı anda iki okutmadan yalnızca biri "geçerli" olur.
+- [x] Test: okutma ve kod yenileme aynı anda gelince yalnızca biri kabul edilir.
+- [x] Test: okutma ve bilet iptali aynı anda gelince yalnızca biri kabul edilir.
+- [x] Test: istek kilidi beklerken yetki alınır, etkinlik biter, iptal edilir ya da kaldırılırsa okutma yapılmaz.
+- [x] Test: token da kısa kod da kabul edilir; kısa kod küçük harfle, boşluklu ve tireli çalışır.
+- [x] Test: okutmanın saati ve okutan kişi kaydedilir; ikinci okutma bunları değiştirmez.
+- [x] Test: başka etkinliğin biletinde ad ve etkinlik cevapta yoktur; bilet kodu adreste ve hata metninde yoktur.
+- [x] Kanıt: bilet okutulurken sunucunun çıktısında bilet kodu yoktur.
+- [x] Test: her sonuçta renk, simge ve yazı vardır; "Sıradaki" boş ve yazmaya hazır alan getirir; çift basış tek istek gönderir.
+- [x] Test: kopan, cevapsız kalan ve bozuk cevapta gri sonuç çıkar, sonraki bilet beklemeden okutulur; yeniden denenince "zaten kullanıldı" ve ad yazar.
+- [x] Test: sayaçta kayıtlı kişi sayısı yazar ve başka görevlinin okuttukları da yansır.
+- [x] Test: okutma kapalıyken ne zaman açılacağı ya da neden kapalı olduğu yazar.
+- [x] Test: her sonuçtan (yeşil, sarı, kırmızı, gri, "Okutma kapalı") ya da yarım yazılmış koddan sonra sayfadan çıkıp linkle, geri ve ileri tuşlarıyla dönünce boş ve hazır alan ve güncel sayaç gelir; eski sonuç hiçbir karede görünmez.
+- [x] Test: cevap beklenirken çıkılırsa istek bırakılır, dönünce düğme takılı kalmaz ve geç gelen cevap çıkmaz.
+- [x] Test: telefon kilitlenip açılınca ya da başka uygulamadan dönünce sonuç kalır; tarayıcı sayfayı başka siteye geçilirken saklarsa sonuç önce silinir.
+- [x] Test: okutma kapalıyken açılan sayfaya, okutma açıldıktan sonra geri tuşuyla dönülünce kod alanı gelir.
+- [x] Test: form açıkken ilk bilet okutulursa yazılanlar kaybolmaz, saat değiştirilemez, kalanı kaydedilir.
+- [x] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
+- [x] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
+- [x] Test: yetkisiz kişi okutamaz; 2 saatten erken ve bitişten sonra okutulamaz.
+- [x] Test: kaldırılan etkinliğin bileti okutulamaz; okutma ve kaldırma aynı anda gelince de etkinlik kaldırılmış kalır.
+- [x] Test: kullanılmış bilet iptal edilemez ve kodu yenilenemez; ilk okutmadan sonra saat kilitlidir.
+- [x] Test: katılımcı listesi e-posta, token ve kısa kod içermez; başka kulübe, yöneticiye ve öğrenciye açılmaz.
+- [x] Test: liste Türkçe alfabe sırasındadır, iptal edilen bileti göstermez; biten ve iptal edilen etkinlikte açılır, kaldırılanda açılmaz.
+- [x] Kanıt: "Bilet okut" sayfası ve bütün sonuçları, katılımcı listesi ve saatleri kilitli formun telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: aynı kodu iki kez girer, "zaten kullanıldı" ve geçen süreyi görürsün.
 
 #### 4.2 Kamera ve `test` adresi
-Kalıcı `test` branch'i açılır, sabit Vercel adresi Google'a tanıtılır ve geliştirme veritabanına bağlanır.
 
-- [ ] Test: bağlantı yokken "geçerli" sonucu çıkmaz.
-- [ ] Test: kamera izni yokken kod alanı görünür; "Sıradaki"ye basmadan yeni okutma yapılmaz.
-- [ ] Sen: telefonla `test` adresinden QR okutur, sonra uçak modunda denersin.
+**Kamera** ("Bilet okut" sayfası)
+- Sayfa açılınca arka kamera çalışır. "Kodu elle yaz" hep bir dokunuş uzaktadır, kod alanından da "Kamerayla okut" ile dönülür.
+- İzin verilmezse, kamera yoksa ya da açılamazsa doğrudan kod alanı gelir ve nedeni kısaca yazar.
+- iPhone Safari ve Android Chrome'da çalışır. QR'ı okuyan paket (`jsqr`) sayfanın kendi dosyalarının içindedir, dış adresten bir şey yüklenmez.
+- Görüntü telefondan çıkmaz ve kaydedilmez, gizlilik sayfası bunu yazar. Sunucuya yalnızca biletin token'ı gider.
+- 4.1'deki `/api/okut` ve sonuç ekranları aynen kullanılır.
+- Sonuç ekrandayken yeni QR okunmaz. "Sıradaki"den sonra aynı QR, 1,5 saniye kadrajdan çıkmadan yeniden okunmaz. O sırada ekranda "Bu QR az önce denendi" yazar.
+- Bilet olmayan QR "Geçersiz" verir. İçindeki link açılmaz, içindeki yazı sunucuya da gönderilmez.
+- Sayfadan çıkınca kamera gerçekten kapanır (Next çıkılan sayfayı gizleyip saklasa da), telefon kilitlenince de kapanır. Dönünce ve kilit açılınca kendiliğinden yeniden açılır.
+
+**`test` adresi**
+- Kalıcı `test` branch'inin sabit Vercel adresidir, Google'da geliştirme istemcisine tanıtılır. `main`'e merge edilmez.
+- Giriş ayarları Vercel'de yalnızca bu branch'e verilir, diğer önizlemelerde giriş kapalı kalır. Derlemedeki kontrol, ayar eksikse, adres branch'in adresi değilse ya da ayar başka bir önizlemede de varsa derlemeyi durdurur.
+- Geliştirme veritabanını kullanır. Yayının veritabanı, Google gizli anahtarı ve Better Auth anahtarı burada kullanılmaz.
+- Bütün önizlemeler gibi `noindex` taşır.
+- Yeni bir adımın oraya nasıl gönderileceği [README](README.md)'dedir. GitHub testi bu branch'te çalışmaz, aynı kod kendi branch'inde test edilir.
+
+- [ ] Test: bağlantı yokken "geçerli" sonucu çıkmaz, kamerayla okutulunca da.
+- [ ] Test: kamera izni yokken, kamera bulunamayınca ve açılamayınca kod alanı ve nedeni görünür.
+- [ ] Test: sahte kameraya bilet sayfasındaki gerçek QR gösterilir, baştan sona okunur ve "Geçerli" çıkar; dışarıya istek gitmez.
+- [ ] Test: "Sıradaki"ye basmadan yeni okutma yapılmaz; aynı QR kadrajdan çıkmadan yeniden okunmaz, çıkıp dönünce okunur.
+- [ ] Test: bilet olmayan QR "Geçersiz" verir, içindeki link açılmaz ve sunucuya gitmez.
+- [ ] Test: sayfadan çıkınca ve telefon kilitlenince kamera kapanır, dönünce kendiliğinden açılır; izin penceresi açıkken çıkılırsa da açık kalmaz.
+- [ ] Test: "Kodu elle yaz" tek dokunuşla hazır alan getirir ve kamerayı kapatır.
+- [ ] Test: giriş ayarları önizlemelerden yalnızca `test` branch'inde kabul edilir; eksik ayar ve yayının adresi derlemeyi durdurur; önizleme `noindex` taşır.
+- [ ] Kanıt: kamera ekranının ve kamerasız kod alanının telefon ve bilgisayar boyunda ekran görüntüleri.
+- [ ] Kanıt: `test` adresinin derlemesi geçer, `noindex` taşır.
+- [ ] Sen: telefonla `test` adresinden QR okutur, sonra uçak modunda, telefonu kilitleyip açarak ve kamera iznini reddederek denersin.
 
 ### Aşama 5: Demo
 

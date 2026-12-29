@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   headers: () => [
+    // Vercel önizlemeleri ve `test` adresi arama motoruna girmez.
+    ...(process.env.VERCEL_ENV === "preview"
+      ? [{ source: "/:yol*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }]
+      : []),
     // Linkli etkinliğe kaydolan kişi giriş yaparken kod dönüş adresinde durur. Google'a iletilmez, arama motoruna
     // girmez. "no-referrer" olamaz: tarayıcı formu kimin gönderdiğini de gizler, Next o zaman girişi reddeder.
     ...["/giris", "/ad-onayi"].map((source) => ({
