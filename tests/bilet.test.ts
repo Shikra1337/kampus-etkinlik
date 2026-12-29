@@ -1,8 +1,9 @@
-// QR bilet (SPEC.md, 3.2). Sayfalar ve çizilen QR tests/tarayici/bilet.spec.ts'te denenir.
+// QR bilet, kayıt iptali, kod yenileme ve değişiklik uyarısı (SPEC.md, 3.2 ve 3.3). Sayfalar ve çizilen QR
+// tests/tarayici/ altında, aynı anda gelen istekler tests/kayit.test.ts'te denenir.
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { biletiGetir, biletleriGetir } from "../bilet/islemler.ts";
+import { biletiGetir, biletIzi, biletleriGetir, kaydiIptalEt, koduYenile } from "../bilet/islemler.ts";
 import { KISA_KOD_HARFLERI, kisaKodYazisi, yeniKisaKod, yeniToken } from "../bilet/kodlar.ts";
 import { club, clubMember, event, ticket, user } from "../db/schema.ts";
 import { etkinligiGetir, kaydol, kulubunEtkinlikleri, linkYenile } from "../etkinlik/islemler.ts";
@@ -193,5 +194,171 @@ describe("biletler", { concurrent: true, timeout: 60_000 }, () => {
     expect(yaklasanlar.map((b) => b.etkinlik?.baslik)).toEqual(["Şimdi", "Yakın", "İptal", "Uzak"]);
     expect(gecmis.map((b) => b.etkinlik?.baslik)).toEqual(["Dün", "Eski"]);
     expect((await biletleriGetir(baskasi.id)).yaklasanlar.map((b) => b.etkinlik?.baslik)).toEqual(["Uzak"]);
+  });
+
+  const biletBul = async (id: string) => (await t.db.select().from(ticket).where(eq(ticket.id, id)))[0];
+  const YAYINDA = { status: "yayinda", removedAt: null } as const;
+  /** İkisinin de reddedildiği haller ve nedenleri. */
+  const KAPALI: [string, Partial<typeof event.$inferInsert>, "gecerli" | "kullanildi" | "iptal", string][] = [
+    ["kullanılmış", {}, "kullanildi", "kullanildi"],
+    ["iptal edilmiş bilet", {}, "iptal", "iptal"],
+    ["biten etkinlik", { startsAt: dakikaSonra(-9), endsAt: dakikaSonra(-1) }, "gecerli", "bitti"],
+    ["iptal edilen etkinlik", { status: "iptal" }, "gecerli", "etkinlikIptal"],
+    ["kaldırılan etkinlik", { removedAt: new Date() }, "gecerli", "kaldirildi"],
+  ];
+
+  test("kullanılmış ya da iptal edilmiş bilette, biten, iptal edilen ve kaldırılan etkinlikte iptal ve yenileme reddedilir", async () => {
+    const [kisi] = await t.kisilerAc(1);
+    const etkinlik = await etkinlikAc();
+    const { id } = await kaydet(etkinlik, kisi);
+    for (const [ad, degisen, status, neden] of KAPALI) {
+      await degistir(etkinlik.id, { ...YAYINDA, startsAt: etkinlik.startsAt, endsAt: etkinlik.endsAt, ...degisen });
+      const [once] = await t.db.update(ticket).set({ status }).where(eq(ticket.id, id)).returning();
+      // Sayfa da düğmeleri buna göre gizler.
+      expect(await biletiGetir(id, kisi.id), ad).toMatchObject({ yenilenebilir: false, iptalEdilebilir: false });
+      expect([await kaydiIptalEt(id, kisi.id), await koduYenile(id, kisi.id)], ad).toEqual([neden, neden]);
+      expect(await biletBul(id), ad).toEqual(once);
+    }
+  });
+
+  test("iptal ve yenilemeyi yalnızca sahibi yapar; yetkili, yönetici ve başkası olmayan biletin yanıtını alır", async () => {
+    const [kisi, baskasi, yonetici] = await t.kisilerAc(3);
+    await t.yoneticiYap(yonetici.id);
+    const etkinlik = await etkinlikAc();
+    const once = await kaydet(etkinlik, kisi);
+    for (const islem of [kaydiIptalEt, koduYenile]) {
+      for (const { id } of [baskasi, yonetici, yetkili]) expect(await islem(once.id, id)).toBe("yok");
+      for (const yanlis of [randomUUID(), "", "yok", "\u0000", once.qrToken, etkinlik.id]) expect(await islem(yanlis, kisi.id)).toBe("yok");
+    }
+    expect(await biletBul(once.id)).toEqual(once);
+  });
+
+  test("iptal edilen yer açılır; yeniden kaydolan yeni bilet ve yeni kodlar alır, eskileri geçersiz kalır", async () => {
+    const [kisi, baskasi] = await t.kisilerAc(2);
+    const etkinlik = await etkinlikAc({ capacity: 1 });
+    const eski = await kaydet(etkinlik, kisi);
+    expect(await kaydol({ id: etkinlik.id }, baskasi)).toBe("dolu");
+    expect(await kaydiIptalEt(eski.id, kisi.id)).toBe("tamam");
+    expect(await etkinligiGetir(etkinlik.id, kisi.id)).toMatchObject({ kayitli: 0, biletId: null });
+    // İptal, etkinliğin sürümünü artırmaz: yetkilinin açık düzenleme formu bozulmaz.
+    expect((await t.db.select().from(event).where(eq(event.id, etkinlik.id)))[0]).toEqual(etkinlik);
+
+    expect(await kaydol({ id: etkinlik.id }, kisi)).toBe("tamam");
+    const [yeni] = (await t.db.select().from(ticket).where(eq(ticket.eventId, etkinlik.id))).filter((b) => b.status !== "iptal");
+    expect(yeni.id).not.toBe(eski.id);
+    expect(yeni.qrToken).not.toBe(eski.qrToken);
+    expect(yeni.shortCode).not.toBe(eski.shortCode);
+    expect(await biletBul(eski.id)).toEqual({ ...eski, status: "iptal" });
+    expect(await biletiGetir(eski.id, kisi.id)).toMatchObject({ durum: "iptal", kodlar: null });
+    // Eski bilet yenilenerek de geri getirilemez.
+    expect(await koduYenile(eski.id, kisi.id)).toBe("iptal");
+    expect((await biletleriGetir(kisi.id)).yaklasanlar.map(({ id }) => id)).toEqual([yeni.id]);
+  });
+
+  test("etkinliğin başlayıp başlamadığına biletteki eski saatle değil güncel saatle bakılır", async () => {
+    const [kisi, ikinci] = await t.kisilerAc(2);
+    const etkinlik = await etkinlikAc();
+    const bilet = await kaydet(etkinlik, kisi);
+    // Öne alındı ve başladı, bilette hâlâ 2100 yazıyor.
+    await degistir(etkinlik.id, { startsAt: dakikaSonra(-1) });
+    expect(await biletiGetir(bilet.id, kisi.id)).toMatchObject({ iptalEdilebilir: false, yenilenebilir: true });
+    expect(await kaydiIptalEt(bilet.id, kisi.id)).toBe("basladi");
+    expect(await koduYenile(bilet.id, kisi.id)).toBe("tamam");
+
+    // Ertelendi: biletteki saat geçti ama etkinlik başlamadı.
+    await degistir(etkinlik.id, { startsAt: etkinlik.startsAt });
+    const ertelenen = await kaydet(etkinlik, ikinci);
+    await t.db.update(ticket).set({ startsAt: dakikaSonra(-9), endsAt: dakikaSonra(-1) }).where(eq(ticket.id, ertelenen.id));
+    expect(await biletiGetir(ertelenen.id, ikinci.id)).toMatchObject({ iptalEdilebilir: true, yenilenebilir: true });
+    expect(await kaydiIptalEt(ertelenen.id, ikinci.id)).toBe("tamam");
+  });
+
+  test("yenilemede iki kod da değişir, eskileri hiçbir bilette bulunmaz; biletin kalanı aynıdır", async () => {
+    const [kisi] = await t.kisilerAc(1);
+    const eski = await kaydet(await etkinlikAc(), kisi);
+    const onceki = await biletiGetir(eski.id, kisi.id);
+    expect(await koduYenile(eski.id, kisi.id)).toBe("tamam");
+    const yeni = await biletBul(eski.id);
+    expect(yeni).toEqual({ ...eski, qrToken: expect.stringMatching(TOKEN), shortCode: expect.stringMatching(KISA_KOD) });
+    expect(yeni.qrToken).not.toBe(eski.qrToken);
+    expect(yeni.shortCode).not.toBe(eski.shortCode);
+    expect(await t.db.$count(ticket, eq(ticket.qrToken, eski.qrToken))).toBe(0);
+    expect(await t.db.$count(ticket, eq(ticket.shortCode, eski.shortCode))).toBe(0);
+    const sonraki = await biletiGetir(eski.id, kisi.id);
+    expect(sonraki!.kodlar).toEqual({ token: yeni.qrToken, kisaKod: yeni.shortCode });
+    // Başka sekmedeki sayfa, elindeki izin değiştiğini görüp yenilenir. Değişiklik yoksa iz de aynıdır.
+    expect(biletIzi(sonraki)).not.toBe(biletIzi(onceki));
+    expect(biletIzi(await biletiGetir(eski.id, kisi.id))).toBe(biletIzi(sonraki));
+  });
+
+  test("yenilemede kısa kod çakışınca hata çıkmaz, yeni kod denenir", async () => {
+    const [kisi, baskasi] = await t.kisilerAc(2);
+    const { shortCode: dolu } = await kaydet(await etkinlikAc(), baskasi);
+    const eski = await kaydet(await etkinlikAc(), kisi);
+    const yeni = yeniKisaKod();
+    const uret = vi.fn().mockReturnValueOnce(dolu).mockReturnValueOnce(eski.shortCode).mockReturnValueOnce(dolu).mockReturnValue(yeni);
+    expect(await koduYenile(eski.id, kisi.id, uret)).toBe("tamam");
+    expect(uret).toHaveBeenCalledTimes(4);
+    const yenilenen = await biletBul(eski.id);
+    expect(yenilenen.shortCode).toBe(yeni);
+    expect(yenilenen.qrToken).not.toBe(eski.qrToken);
+    // Hep aynı kod çıksaydı sonsuza kadar denemez, bilet de yarım değişmez.
+    await expect(koduYenile(eski.id, kisi.id, () => dolu)).rejects.toThrow("kısa kod");
+    expect(await biletBul(eski.id)).toEqual(yenilenen);
+  });
+
+  test("uyarı yalnızca değişen bilgiyi gösterir, eski haline dönünce kalkar; sonradan kaydolan görmez", async () => {
+    const [kisi, sonraki] = await t.kisilerAc(2);
+    const etkinlik = await etkinlikAc();
+    const { id, place, startsAt, endsAt } = etkinlik;
+    const bilet = await kaydet(etkinlik, kisi);
+    const uyari = async () => (await biletiGetir(bilet.id, kisi.id))!.degisiklikler;
+    const listede = async () => (await biletleriGetir(kisi.id)).yaklasanlar[0].degisiklikler;
+    expect(await uyari()).toEqual([]);
+    // Başlık, açıklama ve kontenjan uyarı çıkarmaz.
+    await degistir(id, { title: "Yeni başlık", description: "Yeni", capacity: 60 });
+    expect(await uyari()).toEqual([]);
+
+    const yer = { alan: "yer", eski: place, yeni: "Amfi 2" };
+    await degistir(id, { place: "Amfi 2" });
+    expect(await uyari()).toEqual([yer]);
+    expect(await listede()).toEqual([yer]);
+    const yeniBaslangic = new Date("2100-03-14T15:00Z");
+    await degistir(id, { startsAt: yeniBaslangic });
+    expect(await uyari()).toEqual([yer, { alan: "baslangic", eski: startsAt, yeni: yeniBaslangic }]);
+    // Yeni haliyle kaydolan kişi için değişen bir şey yoktur.
+    expect(await kaydol({ id }, sonraki)).toBe("tamam");
+    expect((await biletleriGetir(sonraki.id)).yaklasanlar).toMatchObject([{ degisiklikler: [] }]);
+
+    const yeniBitis = new Date("2100-03-14T19:00Z");
+    await degistir(id, { place, startsAt, endsAt: yeniBitis });
+    expect(await uyari()).toEqual([{ alan: "bitis", eski: endsAt, yeni: yeniBitis }]);
+    await degistir(id, { endsAt });
+    expect(await uyari()).toEqual([]);
+    expect(await listede()).toEqual([]);
+  });
+
+  test("biten, iptal edilen ve kaldırılan etkinlikte uyarı yoktur; kaldırılanın eski yeri de verilmez", async () => {
+    const [kisi] = await t.kisilerAc(1);
+    const etkinlik = await etkinlikAc({ place: "Gizlenen Eski Yer" });
+    const bilet = await kaydet(etkinlik, kisi);
+    const bak = async (degisen: Partial<typeof event.$inferInsert>) => {
+      await degistir(etkinlik.id, { ...YAYINDA, startsAt: etkinlik.startsAt, endsAt: etkinlik.endsAt, place: "Gizlenen Yeni Yer", ...degisen });
+      const { yaklasanlar, gecmis } = await biletleriGetir(kisi.id);
+      return [(await biletiGetir(bilet.id, kisi.id))!, ...yaklasanlar, ...gecmis];
+    };
+    for (const satir of await bak({})) expect(satir.degisiklikler).toHaveLength(1);
+    // Başlamış etkinlikte uyarı durur: geç kalan kişi yeni yeri aramasın.
+    for (const satir of await bak({ startsAt: dakikaSonra(-1) })) expect(satir.degisiklikler).toHaveLength(2);
+    for (const degisen of [
+      { status: "iptal" },
+      { startsAt: dakikaSonra(-9), endsAt: dakikaSonra(-1) },
+      { removedAt: new Date() },
+    ] as const) {
+      const satirlar = await bak(degisen);
+      expect(satirlar).toHaveLength(2);
+      for (const satir of satirlar) expect(satir.degisiklikler).toEqual([]);
+      if ("removedAt" in degisen) expect(JSON.stringify(satirlar)).not.toMatch(/Gizlenen/);
+    }
   });
 });

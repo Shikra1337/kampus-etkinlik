@@ -119,8 +119,9 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 - **Kısa kod** rastgele 8 karakterdir, `0/O` ve `1/I/L` gibi karışan karakterleri içermez.
 - Token ve kısa kod yalnızca bilet sahibinin bilet sayfasına gönderilir. İptal edilen, biten ve kaldırılan etkinliğin biletinde sahibine de gönderilmez.
 - QR'ın yanında: "Bu kodu kimseyle paylaşma. İlk okutan girer, bilet bir daha kullanılamaz."
+- **Kaydı iptal et** ve **Kodu yenile** bilet sayfasındadır, onay sorar ve yalnızca bilet sahibine açıktır.
 - **Kodu yenile:** "Eski kodun artık çalışmayacak" onayından sonra QR ve kısa kod birlikte değişir, eskiler hemen geçersiz olur. Sınırsızdır. Kullanılmış ya da iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte çalışmaz.
-- Bilet, kayıt anındaki yer ve saati saklar. Güncel bilgi farklıysa eski ve yeni bilgiyi gösteren bir uyarı çıkar.
+- Bilet, kayıt anındaki yer ve saati saklar. Güncel bilgi farklıysa yalnızca değişeni, eskisi ve yenisiyle gösteren bir uyarı çıkar. Bilgi eski haline dönerse, etkinlik biterse, iptal edilir ya da kaldırılırsa uyarı kalkar.
 
 ### Kapı
 
@@ -155,6 +156,8 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, lin
 | Link yenileme ve başka bir değişiklik | Önce işlenen geçerlidir. Diğeri uyarı görür ve güncel hale bakıp yeniden dener |
 | Kaldırma ve başka bir değişiklik | Etkinlik her durumda kaldırılmış kalır. Kaldırma sürüme bakmaz: değişiklik önceyse ardından yine kaldırılır, kaldırma önceyse değişiklik reddedilir |
 | Son yer için iki kayıt | Biri bilet alır, diğeri "kontenjan doldu" görür |
+| Dolu etkinlikte bilet iptali ve kayıtlar | Açılan tek yeri, iptalden sonra işlenen ilk kayıt alır. Kontenjan aşılmaz |
+| Bilet iptali ve kod yenileme | Önce işlenen geçerlidir. İptal önceyse yenileme reddedilir, yenileme önceyse bilet yine iptal edilir |
 | Son yere kayıt ve kontenjan düşürme | Önce işlenen geçerlidir. Kayıt önceyse kontenjan kayıtlı sayısının altına inmez, düşürme önceyse kişi "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
@@ -270,6 +273,7 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Linkli etkinliğe linki olmayan biri istekle kaydolur | Kayıt isteği etkinliğin kimliğini değil linkin kodunu taşır, kod kilit alındıktan sonra kontrol edilir | 3.1: eski kodla ya da yalnızca kimlikle gelen istek "bulunamadı" alır |
 | Linkin kodu, kaydolmak için giriş yaparken başka siteye sızar | Dönüş adresi sunucuda saklanır, Google'a gönderilmez. Giriş ve ad onayı sayfaları adreslerini başka siteye iletmez | 3.1: Google'a giden istekte kod yoktur |
 | Yetkili ya da başka öğrenci kimlerin kaydolduğunu öğrenir | Sayfalara yalnızca kayıtlı sayısı ve kişinin kendi bileti gönderilir | 3.1: yetkiliye giden yanıtlarda ad ve e-posta yoktur |
+| Başkası bileti iptal eder ya da kodunu değiştirir | İşlem bileti, sahibiyle birlikte sorgular | 3.3: yakalanan istek başka hesapla gönderilince olmayan biletle aynı yanıtı verir, hiçbir şey değişmez |
 | Bir bilet iki kez kullanılır | Etkinlik ve bilet satırı kilitlenir | 4.1: eşzamanlı okutma testi |
 | QR ekran görüntüsü çalınır | Kod yenileme, tek kullanım, görevlinin ad kontrolü | 3.3: yenilenen eski kod geçersiz |
 | Bilet kodu tahmin edilir | Güvenli rastgele token (160 bit) ve kod, okutma yalnızca etkinliğin yetkilisine açık | 3.2: kodların biçimi ve rastgeleliği; 4.1: yetkisiz okutma reddedilir |
@@ -607,24 +611,58 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 **Doküman**
 - `docs/ogrendiklerim.md` dosyasına QR bilet notu eklenir.
 
-- [ ] Test: sahibi olmayan herkes (öğrenci, kulüp yetkilisi, yönetici, ziyaretçi) var olan ve olmayan bilet adresinde aynı yanıtı alır; ekranda "bulunamadı" yazar.
-- [ ] Test: ekranda çizilen QR okununca içinden yalnızca doğru token çıkar; sayfa dışarıya istek göndermez.
-- [ ] Test: token en az 128 bittir; kısa kodda karışan karakter yoktur; kısa kod çakışınca kayıt hata vermez, yeni kod denenir.
-- [ ] Test: migration eski biletlere kod verir; migration sürerken eski sürümden gelen kayıt hata almaz ve kod alır.
-- [ ] Test: token ve kısa kod, sahibinin bilet sayfası dışında hiçbir yanıtta yoktur.
-- [ ] Test: ad değişince mevcut bilet değişmez; etkinlik linki yenilenince bilet geçerli kalır; linkin kodu bilette görünmez.
-- [ ] Test: yer ve saat değişince bilette güncel hali yazar.
-- [ ] Test: iptal edilen ve biten etkinliğin biletinde QR yerine durumu yazar.
-- [ ] Test: kaldırılan etkinliğin biletinde başlık görünmez, yerine "Bu etkinlik yönetici tarafından kaldırıldı" yazar.
-- [ ] Test: bilet sayfası `noindex` taşır, adresi başka siteye gitmez.
-- [ ] Test: yaklaşan ve geçmiş biletler ayrıdır; menüden Biletlerim'e, yeşil kutudan bilete gidilir.
-- [ ] Kanıt: bilet sayfası, Biletlerim ve ana sayfanın telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: biletini telefonda açarsın.
+- [x] Test: sahibi olmayan herkes (öğrenci, kulüp yetkilisi, yönetici, ziyaretçi) var olan ve olmayan bilet adresinde aynı yanıtı alır; ekranda "bulunamadı" yazar.
+- [x] Test: ekranda çizilen QR okununca içinden yalnızca doğru token çıkar; sayfa dışarıya istek göndermez.
+- [x] Test: token en az 128 bittir; kısa kodda karışan karakter yoktur; kısa kod çakışınca kayıt hata vermez, yeni kod denenir.
+- [x] Test: migration eski biletlere kod verir; migration sürerken eski sürümden gelen kayıt hata almaz ve kod alır.
+- [x] Test: token ve kısa kod, sahibinin bilet sayfası dışında hiçbir yanıtta yoktur.
+- [x] Test: ad değişince mevcut bilet değişmez; etkinlik linki yenilenince bilet geçerli kalır; linkin kodu bilette görünmez.
+- [x] Test: yer ve saat değişince bilette güncel hali yazar.
+- [x] Test: iptal edilen ve biten etkinliğin biletinde QR yerine durumu yazar.
+- [x] Test: kaldırılan etkinliğin biletinde başlık görünmez, yerine "Bu etkinlik yönetici tarafından kaldırıldı" yazar.
+- [x] Test: bilet sayfası `noindex` taşır, adresi başka siteye gitmez.
+- [x] Test: yaklaşan ve geçmiş biletler ayrıdır; menüden Biletlerim'e, yeşil kutudan bilete gidilir.
+- [x] Kanıt: bilet sayfası, Biletlerim ve ana sayfanın telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: biletini telefonda açarsın.
 
 #### 3.3 Bilet iptali, kod yenileme, değişiklik uyarısı
-- [ ] Test: iptal edilen yer açılır; başlayan etkinlikte iptal yapılamaz.
-- [ ] Test: yenilemede iki kod da değişir ve eskileri bulunamaz; iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte yenileme reddedilir.
-- [ ] Test: yer ya da saat değişince uyarı çıkar; değişiklikten sonra kaydolan uyarı görmez.
+
+**Ortak**
+- "Kodu yenile" ve "Kaydı iptal et" düğmeleri bilet sayfasının altında, görseldeki gibi yan yanadır. İkisi de onay sorar, vazgeçilirse bir şey değişmez.
+- İkisini de yalnızca bilet sahibi yapar. Yetkili ve yönetici dahil başkası, istekle denese de olmayan biletle aynı yanıtı alır.
+- İkisi de "Aynı anda gelen istekler" bölümündeki sırayı izler: önce etkinlik satırı, sonra bilet kilitlenir, kurallar kilitten sonra kontrol edilir.
+- Kullanılmış bilette ikisi de reddedilir. İşlem yapılamıyorsa düğme görünmez, eski sayfadan basılırsa nedeni pencerede yazar.
+
+**Kaydı iptal et**
+- Onay penceresi, etkinlik dolarsa yerini geri alamayabileceğini yazar. Linkli etkinlikte yeniden kaydolmak için linkin gerektiğini de yazar.
+- Etkinliğin başlayıp başlamadığına biletteki eski saatle değil, güncel saatle bakılır.
+- İptal, etkinliğin sürümünü artırmaz. Yetkilinin açık düzenleme formu bozulmaz.
+
+**Kodu yenile**
+- Yeni kısa kod başka bir biletle çakışırsa yenileme hata vermez, yeni kod denenir. Güncellemede çakışma transaction'ı bozduğu için her deneme bir kayıt noktasında (savepoint) yapılır.
+- Bilet başka sekmede ya da cihazda açık kaldıysa kişi sayfaya dönünce güncel hali yüklenir. Bilet değişmediyse ekran yeniden çizilmez. O an internet yoksa ekrandaki QR kaybolmaz, internet gelince güncellenir.
+
+**Değişiklik uyarısı**
+- Bilette eski ve yeni bilgi yan yana yazar, yalnızca değişen gösterilir (yer, başlangıç, bitiş). Biletlerim'de ve biletin afişinde küçük bir "Değişti" etiketi olur, çünkü e-posta bildirimi yoktur.
+- Yer ya da saat eski haline dönerse uyarı kalkar.
+- Biten, iptal edilen ve kaldırılan etkinlikte uyarı çıkmaz. Kaldırılanın eski yeri de görünmez.
+
+**GitHub testi**
+- Süre sınırı 20 dakikadır. Tarayıcı testleri 4 işçiyle çalışır: sürenin çoğu Amerika'daki GitHub bilgisayarı ile Frankfurt'taki veritabanı arasındaki yolda beklemektir.
+
+- [ ] Test: iptal edilen yer açılır; başlayan etkinlikte iptal yapılamaz, güncel saate bakılır.
+- [ ] Test: dolu etkinlikte biri iptal ederken birkaç kişi aynı anda kaydolursa kontenjan aşılmaz.
+- [ ] Test: iptal edip yeniden kaydolan yeni bilet ve yeni kodlar alır, eski kodlar geçersiz kalır.
+- [ ] Test: yenilemede iki kod da değişir ve eskileri bulunamaz; kısa kod çakışınca yenileme hata vermez.
+- [ ] Test: kullanılmış ya da iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte iptal ve yenileme reddedilir.
+- [ ] Test: istek kilidi beklerken etkinlik başlar, biter, iptal edilir, kaldırılır ya da bilet okutulursa güncel hale bakılır.
+- [ ] Test: iptal ve yenileme onay sorar, vazgeçilirse bir şey değişmez; iptal penceresi uyarıları yazar.
+- [ ] Test: işlem yapılamıyorsa düğme görünmez, eski sayfadan basılınca nedeni yazar.
+- [ ] Test: sahibi olmayan herkes, iptal ve yenileme isteğinde olmayan biletle aynı yanıtı alır.
+- [ ] Test: sayfaya dönünce bilet güncellenir; internet yokken QR ekranda kalır.
+- [ ] Test: yer ya da saat değişince yalnızca değişen bilgi, eskisi ve yenisiyle yazar; listede "Değişti" etiketi çıkar; değişiklikten sonra kaydolan uyarı görmez.
+- [ ] Test: bilgi eski haline dönünce uyarı kalkar; biten, iptal edilen ve kaldırılan etkinlikte uyarı ve kaldırılanın eski yeri görünmez.
+- [ ] Kanıt: bilet sayfası, iki onay penceresi, uyarı ve Biletlerim'in telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: kodu yeniler, etkinliğin saatini değiştirip bilette uyarıyı görürsün.
 
 ### Aşama 4: Kapı

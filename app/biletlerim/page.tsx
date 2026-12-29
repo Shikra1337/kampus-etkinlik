@@ -4,7 +4,7 @@ import { biletleriGetir, type BiletDurumu } from "../../bilet/islemler.ts";
 import { ayinGunu, kisaTarih, turkiyeSaati } from "../../etkinlik/zaman.ts";
 import { girisGerekli } from "../../giris/oturum.ts";
 import { AfisBolumu } from "../../tasarim/afis.tsx";
-import { IPTAL_ETIKETI } from "../../tasarim/bicimler.ts";
+import { DEGISTI_ETIKETI, IPTAL_ETIKETI } from "../../tasarim/bicimler.ts";
 import { Button } from "../../tasarim/ui/button.tsx";
 import { KALDIRILDI } from "../bilet/durum.ts";
 import { HesapDurumu } from "../hesap-durumu.tsx";
@@ -20,7 +20,7 @@ type Biletler = Awaited<ReturnType<typeof biletleriGetir>>["yaklasanlar"];
 const DURUM: Partial<Record<BiletDurumu, string>> = { kullanildi: "Kullanıldı", bitti: "Sona erdi" };
 
 const afisler = (biletler: Biletler) =>
-  biletler.map(({ id, durum, baslangic, etkinlik }) => {
+  biletler.map(({ id, durum, baslangic, etkinlik, degisiklikler }) => {
     const yerel = turkiyeSaati(baslangic);
     return {
       anahtar: id,
@@ -35,6 +35,7 @@ const afisler = (biletler: Biletler) =>
           <span>{etkinlik.yer}</span>
           {DURUM[durum] && <span>{DURUM[durum]}</span>}
           {durum === "etkinlikIptal" && <span className={IPTAL_ETIKETI}>İptal edildi</span>}
+          {degisiklikler.length > 0 && <span className={DEGISTI_ETIKETI}>Değişti</span>}
         </span>
       ),
     };

@@ -1,4 +1,4 @@
-import type { BiletDurumu } from "../../bilet/islemler.ts";
+import type { BiletDurumu, BiletEngeli } from "../../bilet/islemler.ts";
 
 export const KALDIRILDI = "Bu etkinlik yönetici tarafından kaldırıldı";
 
@@ -9,4 +9,10 @@ export const QR_YERINE: Record<Exclude<BiletDurumu, "acik">, string> = {
   iptal: "Bu bilet iptal edildi.",
   etkinlikIptal: "Bu etkinlik iptal edildi.",
   kaldirildi: KALDIRILDI,
+};
+
+/** Eski kalmış sayfadan iptal ya da yenileme denenince pencerede yazar. */
+export const ENGEL: Record<BiletEngeli, string> = {
+  ...QR_YERINE,
+  basladi: "Etkinlik başladı, kayıt artık iptal edilemez.",
 };
