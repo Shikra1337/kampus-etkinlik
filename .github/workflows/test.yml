@@ -1,6 +1,9 @@
 name: Test
 
-on: push
+# `test` yalnızca telefonda deneme adresidir. Aynı commit kendi branch'inde zaten test edilir.
+on:
+  push:
+    branches-ignore: [test]
 
 permissions:
   contents: read

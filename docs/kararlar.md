@@ -263,6 +263,10 @@ Depo herkese açık. Adres yalnızca gizlilik sayfasında görünür ve kod değ
 
 **Önizlemelerde Google girişi yoktur.**
 Önizleme adresi her branch'te değişiyor, Google ise adresin tamamını önceden istiyor. Telefonda denemek için 4.2'de sabit `test` adresi geliyor.
+*29 Aralık 2026:* `test` adresi kuruldu, giriş önizlemelerden yalnızca onda açık.
+
+**QR'ı `jsqr` okur (tarayıcının kendi okuyucusu değil).**
+iPhone Safari'de hazır QR okuyucu yok. `jsqr` tek parça JavaScript'tir, sayfanın dosyalarının içine girer. Daha güçlü okuyucular (zxing) ayrı bir WebAssembly dosyası ister ve onu varsayılan olarak dış adresten indirir. Bizim QR'ımız küçük ve ekranda net olduğu için gerek yok.
 
 **Yayın migration'ı Production derlemesinde çalışır (elle değil).**
 Unutulmaz ve yayın bağlantısını bilgisayarda tutmak gerekmez. Migration başarısız olursa yeni site yayına çıkmaz.

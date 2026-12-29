@@ -53,3 +53,42 @@ test("önizlemede giriş ayarı bulunursa derleme durur, yoksa giriş kapalıdı
   await expect(girisDerlemeDenetimi({ ...TAM, VERCEL_ENV: "preview" })).rejects.toThrow("Production");
   await expect(girisDerlemeDenetimi({ VERCEL_ENV: "preview" })).resolves.toContain("kapalı");
 });
+
+const TEST_ADRESI = {
+  ...TAM,
+  BETTER_AUTH_URL: "https://ornek-git-test.vercel.app",
+  VERCEL_ENV: "preview",
+  VERCEL_GIT_COMMIT_REF: "test",
+  VERCEL_BRANCH_URL: "ornek-git-test.vercel.app",
+};
+
+test("önizlemelerden yalnızca test branch'inde giriş açıktır", async () => {
+  const dogruMu = vi.fn().mockResolvedValue(true);
+  await expect(girisDerlemeDenetimi(TEST_ADRESI, dogruMu)).resolves.toContain("test adresinin");
+  expect(dogruMu).toHaveBeenCalledOnce();
+  for (const VERCEL_GIT_COMMIT_REF of ["adim-4.2", "test-2", "Test", "", undefined]) {
+    await expect(girisDerlemeDenetimi({ ...TEST_ADRESI, VERCEL_GIT_COMMIT_REF }, dogruMu)).rejects.toThrow("Fazla olan");
+  }
+});
+
+test.each([
+  ["eksik ayar", { BETTER_AUTH_SECRET: undefined }, true],
+  ["yayının adresi", { BETTER_AUTH_URL: "https://ornek.vercel.app" }, true],
+  ["Vercel'in branch adresini vermemesi", { VERCEL_BRANCH_URL: undefined }, true],
+  ["Google'ın reddettiği çift", {}, false],
+])("test adresinin derlemesi durur: %s", async (_ad, fark, google) => {
+  const hata = await girisDerlemeDenetimi({ ...TEST_ADRESI, ...fark }, async () => google).catch(String);
+  expect(hata).toContain("Error");
+  expect(hata).not.toContain("cokgizlideger");
+});
+
+test("önizlemelerin hiçbir sayfası arama motoruna girmez, yayının sayfaları girebilir", async () => {
+  for (const [ortam, beklenen] of [["preview", true], ["production", false]] as const) {
+    vi.stubEnv("VERCEL_ENV", ortam);
+    vi.resetModules();
+    const { default: ayar } = await import("../next.config.ts");
+    const hepsi = (await ayar.headers!()).filter(({ source }) => source === "/:yol*").flatMap(({ headers }) => headers);
+    expect(hepsi.some(({ key, value }) => key === "X-Robots-Tag" && value === "noindex"), ortam).toBe(beklenen);
+  }
+  vi.unstubAllEnvs();
+});

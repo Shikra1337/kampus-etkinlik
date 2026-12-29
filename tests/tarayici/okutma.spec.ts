@@ -6,42 +6,12 @@ import { kisaKodYazisi } from "../../bilet/kodlar.ts";
 import { event, ticket } from "../../db/schema.ts";
 import { biletAc, bulunamadi, dugme, kulupAc, kutu, link, taslakAc, taslakBul, yetkiyiKaldir, type T } from "./etkinlik.ts";
 import { cerez, ISTEMCILER, sayfaIste, yanitinIcerigi } from "./istek.ts";
+import { ADRES, alan, dakikaSonra, DONUSLER, hazirla, sonuc, sonucBekle, YESIL } from "./kapi.ts";
 import { test } from "./oturum.ts";
 
-/** Formdaki gibi saniyesiz. */
-const dakikaSonra = (dakika: number) => new Date(Math.ceil(Date.now() / 60_000 + dakika) * 60_000);
-let sira = 0;
-const ADRES = "**/api/okut";
-const alan = (page: Page) => kutu(page, "Bilet kodu");
-const sonuc = (page: Page) => page.locator("[data-sonuc]").filter({ visible: true });
-const YESIL = ["bg-green-700", "Geçerli"] as const;
-
-/** Okutması açık etkinlik, yetkilisi ve verilen adlarla biletler. Sayfa yetkilinin oturumuyla açılır. */
-async function hazirla(t: T, page: Page, adlar: string[], degisen: Partial<typeof event.$inferInsert> = {}) {
-  const yetkili = await t.oturumAc("Kapı Görevlisi");
-  const kulup = await kulupAc(t, `Kapı ${++sira}`, [yetkili]);
-  const etkinlik = await taslakAc(t, kulup.id, "Bahar konseri", {
-    status: "yayinda",
-    startsAt: dakikaSonra(60),
-    endsAt: dakikaSonra(120),
-    ...degisen,
-  });
-  const biletler = [];
-  for (const ad of adlar) biletler.push(await biletAc(t, etkinlik, await t.oturumAc(ad)));
-  await page.context().addCookies(yetkili.cerezler);
-  return { yetkili, kulup, etkinlik, biletler, yol: `/etkinlik/${etkinlik.id}/okut` };
-}
 async function yaz(page: Page, kod: string) {
   await alan(page).fill(kod);
   await dugme(page, "Kontrol et").click();
-}
-/** Sonucun rengi, simgesi ve yazısı birlikte vardır, kod alanı yoktur. */
-async function sonucBekle(page: Page, tur: string, renk: string, yazi: string) {
-  await expect(sonuc(page)).toHaveAttribute("data-sonuc", tur);
-  await expect(sonuc(page)).toHaveClass(new RegExp(renk));
-  await expect(sonuc(page).locator("svg")).toBeVisible();
-  await expect(sonuc(page).getByRole("heading")).toHaveText(yazi);
-  await expect(alan(page)).toHaveCount(0);
 }
 async function siradaki(page: Page) {
   await dugme(page, "Sıradaki").click();
@@ -175,7 +145,7 @@ test("bağlantı koparsa, cevap gelmezse ya da bozuk gelirse gri sonuç çıkar;
   await expect(page.getByText("2 / 2 giriş yaptı")).toBeVisible();
 });
 
-test("çift basış tek istek gönderir; sayfa tam yüklenmeden gönderilen kod adrese yazılmaz", async ({ page, t }) => {
+test("çift basış tek istek gönderir; kod adrese yazılamaz", async ({ page, t }) => {
   const { biletler, yol } = await hazirla(t, page, ["Ayşe Yılmaz"]);
   let istek = 0;
   page.on("request", (i) => (istek += Number(i.url().endsWith("/api/okut"))));
@@ -187,20 +157,16 @@ test("çift basış tek istek gönderir; sayfa tam yüklenmeden gönderilen kod 
   await sonucBekle(page, "gecerli", ...YESIL);
   expect(istek).toBe(1);
 
-  // JavaScript dosyaları gelmezse formu tarayıcının kendisi gönderir.
+  // Kutunun adı yoktur, formu tarayıcının kendisi gönderse de kod adrese yazılamaz.
+  await siradaki(page);
+  await expect(alan(page)).not.toHaveAttribute("name");
+  // JavaScript dosyaları gelmezse kod alanı hiç çıkmaz, yazılıp yanlış yere gidecek bir kod olmaz.
   await page.route("**/*.js*", (y) => y.abort());
   await page.goto(yol);
-  await alan(page).fill(biletler[0].shortCode);
-  await Promise.all([page.waitForEvent("framenavigated"), page.keyboard.press("Enter")]);
-  expect(page.url()).not.toContain(biletler[0].shortCode);
+  await expect(page.getByText("giriş yaptı")).toBeVisible();
+  await expect(alan(page)).toHaveCount(0);
 });
 
-/** Sayfadan çıkıp dönmenin yolları. Etkinliğin sayfasından "Bilet okut"a girilmiş olmalıdır, sonunda yine oradadır. */
-const DONUSLER: Record<string, { cik: (page: Page) => Promise<unknown>; don: (page: Page) => Promise<unknown> }> = {
-  "geri düğmesi ve link": { cik: (page) => link(page, "Etkinlik").click(), don: (page) => link(page, "Bilet okut").click() },
-  "sayfadaki geri düğmesi, sonra tarayıcının geri tuşu": { cik: (page) => link(page, "Etkinlik").click(), don: (page) => page.goBack() },
-  "tarayıcının geri ve ileri tuşları": { cik: (page) => page.goBack(), don: (page) => page.goForward() },
-};
 /** Bundan sonra ekrana çizilen her karede görünen sonuçları ve yazılı kodu toplar. Boş liste: eskisi bir an bile görünmedi. */
 async function eskiyiIzle(page: Page) {
   await page.evaluate(() => {
