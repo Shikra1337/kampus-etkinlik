@@ -62,7 +62,7 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 |---|---|
 | Ziyaretçi | Yayındaki herkese açık etkinlikler, linkini bildiği gerçek etkinlikler, kalan yer sayısı |
 | Öğrenci | Ziyaretçinin gördükleri ve yalnızca kendi biletleri |
-| Kulüp yetkilisi | Kendi kulübünün etkinlikleri, taslakları, katılımcıların adı ve giriş durumu (e-posta yok) |
+| Kulüp yetkilisi | Kendi kulübünün etkinlikleri, taslakları, katılımcıların adı, girip girmediği ve giriş saati (e-posta yok) |
 | Yönetici | Kulüpler, yetkili atamak için e-postalar, kaldırmak için yayınlanmış etkinlikler (taslaklar ve linkli etkinliğin kodu hariç) |
 
 Öğrenci numarası, telefon ve bölüm hiç istenmez.
@@ -127,18 +127,23 @@ Kararların nedenleri: [docs/kararlar.md](docs/kararlar.md)
 
 - Okutmayı kulüp yetkilisi, etkinliğin "Bilet okut" sayfasından yapar. Başlangıçtan 2 saat önce açılır, bitişte kapanır.
 - Kamera izni yoksa sayfa doğrudan kod girme alanını gösterir. Kod her zaman elle de girilebilir.
+- Kamera ve elle yazılan kod aynı işlemi kullanır. İşlem QR token'ını da kısa kodu da kabul eder. Kısa kod küçük harfle, boşluklu ya da tireli yazılabilir.
+- Ne zaman ve kimin okuttuğu kaydedilir. Okutanın adı sitede gösterilmez.
 
 | Sonuç | Görünüm | Bilet kullanılır mı? |
 |---|---|---|
 | Geçerli | Yeşil, bilet sahibinin adı | **Evet** |
-| Zaten kullanıldı | Sarı, ilk giriş saati ve "10 saniye önce" gibi geçen süre | Hayır |
+| Zaten kullanıldı | Sarı, bilet sahibinin adı, ilk giriş saati ve "10 saniye önce" gibi geçen süre | Hayır |
 | Geçersiz | Kırmızı, "Öğrenciden bilet sayfasını yeniden açmasını iste" | Hayır |
 | İptal edilmiş | Kırmızı | Hayır |
-| Bu bilet başka etkinliğe ait | Kırmızı | Hayır |
+| Bu bilet başka etkinliğe ait | Kırmızı, kişinin adı ve hangi etkinlik olduğu yazmaz | Hayır |
 | Bağlantı yok, bilet kontrol edilemedi | Gri | Bilinmiyor; bağlantı gelince yeniden okutulur |
 
 - Her sonuçta renk yanında yazı ve simge bulunur. Görevli "Sıradaki"ye basmadan yeni bilet okunmaz.
-- Sayfada "32 / 50 giriş yaptı" biçiminde bir sayaç vardır.
+- "Zaten kullanıldı" sonucunda ad da yazar: internet yavaşken ilk cevap kaybolursa görevli adı ancak burada görür.
+- Sayfada "32 / 50 giriş yaptı" biçiminde bir sayaç vardır. 50, kontenjan değil kayıtlı kişi sayısıdır. Her sonuçta yenilenir, başka görevlinin okuttukları da sayılır.
+- Okutma kapalıysa nedeni yazar: henüz açılmadıysa ne zaman açılacağı, bittiyse ya da iptal edildiyse o.
+- **Katılımcı listesi** ad, girip girmediği ve giriş saatini gösterir. Yalnızca o kulübün yetkilisi açar.
 - **Bilinen eksik:** Ad, okutmadan sonra görülür. Ad uyuşmazsa bilet yine de kullanılmıştır; gerçek sahibi gelirse görevli kimliğe bakıp elle karar verir.
 
 ### Aynı anda gelen istekler
@@ -160,6 +165,8 @@ Kayıt, bilet iptali, okutma, kod yenileme, etkinlik yayınlama, düzenleme, lin
 | Bilet iptali ve kod yenileme | Önce işlenen geçerlidir. İptal önceyse yenileme reddedilir, yenileme önceyse bilet yine iptal edilir |
 | Son yere kayıt ve kontenjan düşürme | Önce işlenen geçerlidir. Kayıt önceyse kontenjan kayıtlı sayısının altına inmez, düşürme önceyse kişi "kontenjan doldu" görür |
 | Aynı bilete iki okutma | Biri "geçerli", diğeri "zaten kullanıldı" görür |
+| Okutma ve bilet iptali | Önce işlenen geçerlidir. Okutma başlangıçtan 2 saat önce açıldığı, iptal ise başlangıca kadar yapılabildiği için ikisi aynı ana denk gelebilir. Okutma önceyse iptal reddedilir, iptal önceyse kapıda "iptal edilmiş" çıkar |
+| Okutma ve etkinliğin iptali ya da kaldırılması | Önce işlenen geçerlidir. Okutma önceyse giriş kaydı kalır, etkinlik yine iptal edilir ya da kaldırılır. Okutma sonraysa bilet kullanılmaz |
 | Okutma ve kod yenileme | Önce okutulduysa yenileme reddedilir, önce yenilendiyse eski kod geçersizdir |
 | İlk okutma ve saat değişikliği | Önce işlenen geçerlidir. Okutma önceyse yetkili "Bu sırada ilk bilet okutuldu, saat artık değiştirilemez" görür |
 
@@ -272,9 +279,12 @@ Adlar taslaktır, her tablo gerektiği adımda oluşturulur. Zamanlar `timestamp
 | Kontenjan aynı anda gelen isteklerle aşılır | Etkinlik satırı kilitlenir | 3.1: eşzamanlı kayıt testi |
 | Linkli etkinliğe linki olmayan biri istekle kaydolur | Kayıt isteği etkinliğin kimliğini değil linkin kodunu taşır, kod kilit alındıktan sonra kontrol edilir | 3.1: eski kodla ya da yalnızca kimlikle gelen istek "bulunamadı" alır |
 | Linkin kodu, kaydolmak için giriş yaparken başka siteye sızar | Dönüş adresi sunucuda saklanır, Google'a gönderilmez. Giriş ve ad onayı sayfaları adreslerini başka siteye iletmez | 3.1: Google'a giden istekte kod yoktur |
-| Yetkili ya da başka öğrenci kimlerin kaydolduğunu öğrenir | Sayfalara yalnızca kayıtlı sayısı ve kişinin kendi bileti gönderilir | 3.1: yetkiliye giden yanıtlarda ad ve e-posta yoktur |
+| Başka öğrenci ya da başka kulüp kimlerin kaydolduğunu öğrenir | Sayfalara yalnızca kayıtlı sayısı ve kişinin kendi bileti gönderilir. Adlar yalnızca katılımcı listesindedir, onu kulübün yetkilisi açar | 3.1: etkinlik ve kulüp sayfalarında ad ve e-posta yoktur; 4.1: listeyi başkası açamaz, listede e-posta ve kod yoktur |
 | Başkası bileti iptal eder ya da kodunu değiştirir | İşlem bileti, sahibiyle birlikte sorgular | 3.3: yakalanan istek başka hesapla gönderilince olmayan biletle aynı yanıtı verir, hiçbir şey değişmez |
 | Bir bilet iki kez kullanılır | Etkinlik ve bilet satırı kilitlenir | 4.1: eşzamanlı okutma testi |
+| Yetkisi alınan görevli açık kalmış sayfasından okutur | Yetki her okutmada, kilitten sonra veritabanından okunur | 4.1: açık sayfadan ve istekle okutma reddedilir |
+| Bilet kodu kapıda adrese ya da loga yazılır | Kod isteğin gövdesinde gider. Kodu taşıyan sorgu hata verirse hatanın metnine kod yazılmaz | 4.1: adreste ve hata metninde kod yoktur |
+| Kapıda cevap gelmeyince bilet geçerli sanılır | Tanınmayan her cevap "Bağlantı yok" sayılır, istek 10 saniyede bırakılır | 4.1: kopan, geciken ve bozuk cevap testleri |
 | QR ekran görüntüsü çalınır | Kod yenileme, tek kullanım, görevlinin ad kontrolü | 3.3: yenilenen eski kod geçersiz |
 | Bilet kodu tahmin edilir | Güvenli rastgele token (160 bit) ve kod, okutma yalnızca etkinliğin yetkilisine açık | 3.2: kodların biçimi ve rastgeleliği; 4.1: yetkisiz okutma reddedilir |
 | Demo hesabı gerçek kontenjanı doldurur | Kayıt transaction'ında hesap ve etkinlik türü karşılaştırılır | 5.1: iki yön için de test |
@@ -650,34 +660,83 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 **GitHub testi**
 - Süre sınırı 20 dakikadır. Tarayıcı testleri 4 işçiyle çalışır: sürenin çoğu Amerika'daki GitHub bilgisayarı ile Frankfurt'taki veritabanı arasındaki yolda beklemektir.
 
-- [ ] Test: iptal edilen yer açılır; başlayan etkinlikte iptal yapılamaz, güncel saate bakılır.
-- [ ] Test: dolu etkinlikte biri iptal ederken birkaç kişi aynı anda kaydolursa kontenjan aşılmaz.
-- [ ] Test: iptal edip yeniden kaydolan yeni bilet ve yeni kodlar alır, eski kodlar geçersiz kalır.
-- [ ] Test: yenilemede iki kod da değişir ve eskileri bulunamaz; kısa kod çakışınca yenileme hata vermez.
-- [ ] Test: kullanılmış ya da iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte iptal ve yenileme reddedilir.
-- [ ] Test: istek kilidi beklerken etkinlik başlar, biter, iptal edilir, kaldırılır ya da bilet okutulursa güncel hale bakılır.
-- [ ] Test: iptal ve yenileme onay sorar, vazgeçilirse bir şey değişmez; iptal penceresi uyarıları yazar.
-- [ ] Test: işlem yapılamıyorsa düğme görünmez, eski sayfadan basılınca nedeni yazar.
-- [ ] Test: sahibi olmayan herkes, iptal ve yenileme isteğinde olmayan biletle aynı yanıtı alır.
-- [ ] Test: sayfaya dönünce bilet güncellenir; internet yokken QR ekranda kalır.
-- [ ] Test: yer ya da saat değişince yalnızca değişen bilgi, eskisi ve yenisiyle yazar; listede "Değişti" etiketi çıkar; değişiklikten sonra kaydolan uyarı görmez.
-- [ ] Test: bilgi eski haline dönünce uyarı kalkar; biten, iptal edilen ve kaldırılan etkinlikte uyarı ve kaldırılanın eski yeri görünmez.
-- [ ] Kanıt: bilet sayfası, iki onay penceresi, uyarı ve Biletlerim'in telefon ve bilgisayar boyunda ekran görüntüleri.
-- [ ] Sen: kodu yeniler, etkinliğin saatini değiştirip bilette uyarıyı görürsün.
+- [x] Test: iptal edilen yer açılır; başlayan etkinlikte iptal yapılamaz, güncel saate bakılır.
+- [x] Test: dolu etkinlikte biri iptal ederken birkaç kişi aynı anda kaydolursa kontenjan aşılmaz.
+- [x] Test: iptal edip yeniden kaydolan yeni bilet ve yeni kodlar alır, eski kodlar geçersiz kalır.
+- [x] Test: yenilemede iki kod da değişir ve eskileri bulunamaz; kısa kod çakışınca yenileme hata vermez.
+- [x] Test: kullanılmış ya da iptal edilmiş bilette ve bitmiş, iptal edilmiş ya da kaldırılmış etkinlikte iptal ve yenileme reddedilir.
+- [x] Test: istek kilidi beklerken etkinlik başlar, biter, iptal edilir, kaldırılır ya da bilet okutulursa güncel hale bakılır.
+- [x] Test: iptal ve yenileme onay sorar, vazgeçilirse bir şey değişmez; iptal penceresi uyarıları yazar.
+- [x] Test: işlem yapılamıyorsa düğme görünmez, eski sayfadan basılınca nedeni yazar.
+- [x] Test: sahibi olmayan herkes, iptal ve yenileme isteğinde olmayan biletle aynı yanıtı alır.
+- [x] Test: sayfaya dönünce bilet güncellenir; internet yokken QR ekranda kalır.
+- [x] Test: yer ya da saat değişince yalnızca değişen bilgi, eskisi ve yenisiyle yazar; listede "Değişti" etiketi çıkar; değişiklikten sonra kaydolan uyarı görmez.
+- [x] Test: bilgi eski haline dönünce uyarı kalkar; biten, iptal edilen ve kaldırılan etkinlikte uyarı ve kaldırılanın eski yeri görünmez.
+- [x] Kanıt: bilet sayfası, iki onay penceresi, uyarı ve Biletlerim'in telefon ve bilgisayar boyunda ekran görüntüleri.
+- [x] Sen: kodu yeniler, etkinliğin saatini değiştirip bilette uyarıyı görürsün.
 
 ### Aşama 4: Kapı
 
 #### 4.1 Kodla giriş ve katılımcı listesi
 > Başlarken: `/effort high`. Bitince: commit, sonra yeni oturumda `/code-review`.
 
+**Okutma işlemi** (`POST /api/okut`)
+- QR token'ını ve kısa kodu kabul eder, 4.2'de kamera aynı işlemi kullanır. Kısa kod küçük harfle, boşluklu ya da tireli yazılsa da çalışır.
+- Önce etkinlik, sonra bilet kilitlenir. Yetki, saat ve bilet durumu kilitten sonra kontrol edilir. Yetkisi alınan kişi açık kalmış sayfadan da okutamaz.
+- Ne zaman ve kimin okuttuğu kaydedilir (`used_at`, `used_by`).
+- Başka etkinliğin biletinde kişinin adı ve hangi etkinlik olduğu sunucudan hiç gönderilmez.
+- Bilet kodu adrese ve loglara yazılmaz.
+- Okutma etkinliğin sürümünü artırmaz, açık düzenleme formu bozulmaz.
+- Sunucu işlemi (Server Action) değil ayrı bir adrestir. Next sunucu işlemlerini sıraya koyar: biri cevapsız kalırsa sonraki bilet de beklerdi. Site güncellenince açık kalmış sayfanın sunucu işlemi de tanınmaz olurdu.
+
+**"Bilet okut" sayfası** (`/etkinlik/[id]/okut`)
+- Telefonda tek elle kullanılır: büyük kod alanı, büyük sonuç. Sonuç gelince kod alanı gider, "Sıradaki"ye basınca boş ve yazmaya hazır gelir.
+- Afiş renkleri kullanılmaz. Her sonuçta renk, simge ve yazı birlikte olur.
+- 10 saniyede cevap gelmezse ya da gelen cevap tanınmazsa gri "Bağlantı yok, bilet kontrol edilemedi" çıkar. "Yeniden dene" aynı kodu gönderir. Geç gelen cevap ekranı değiştirmez.
+- Kodu gönderirken düğmeye iki kez basılırsa tek istek gider, yoksa geçerli bilet "zaten kullanıldı" görünürdü.
+- Okutma henüz açılmadıysa ne zaman açılacağı, bittiyse ya da etkinlik iptal edildiyse nedeni yazar. Sayfa açıkken kapanırsa nedeni sonraki okutmada yazar.
+- Sayfadan çıkınca ekrandaki sonuç ve yazılıp gönderilmemiş kod silinir. Next ve tarayıcı çıkılan sayfayı saklar, silinmezse görevli dönünce eski "Geçerli"yi sıradaki biletin sonucu sanardı. Linkle de tarayıcının geri ve ileri tuşlarıyla da dönülse boş ve yazmaya hazır alan gelir, eski sonuç bir an bile görünmez, sayaç güncellenir.
+- Cevap beklenirken çıkılırsa istek bırakılır, geç gelen cevap ekrana çıkmaz. Sunucu o bileti okutmuş olabilir: yeniden okutulunca "zaten kullanıldı" ve kaç saniye önce olduğu yazar.
+- Telefon kilitlenip açılınca ya da başka uygulamaya geçip dönünce sonuç ekranda kalır, görevli sayfadan çıkmamıştır.
+
+**Saat kilidi**
+- İlk okutmadan sonra düzenleme formunda saatler kapalı görünür ve nedeni yazar. Diğer bilgiler başlangıca kadar değiştirilebilir.
+- Form açıkken ilk bilet okutulursa ve saat değiştirildiyse kaydedilmez: saatler eski haline döner ve kapanır, diğer yazılanlar kalır. Saat değişmediyse kayıt normal yapılır.
+
+**Katılımcı listesi** (`/etkinlik/[id]/katilimcilar`)
+- Ad, girip girmediği ve giriş saati yazar. Türkçe alfabe sırasındadır, iptal edilen biletler görünmez.
+- E-posta, token ve kısa kod sayfaya hiç gönderilmez.
+- Yalnızca o kulübün yetkilisi açar. Yönetici dahil başkası "bulunamadı" görür. Etkinlik bitince ya da iptal edilince de açılır, kaldırılınca açılmaz.
+
+**Doküman**
+- `docs/ogrendiklerim.md` dosyasına "Aynı bilet iki kapıda aynı anda okutulursa ne olur?" notu eklenir.
+- Gizlilik sayfasına giriş saati, okutan yetkilinin kaydı ve katılımcı listesini kimin gördüğü eklenir.
+
 - [ ] Test: aynı anda iki okutmadan yalnızca biri "geçerli" olur.
 - [ ] Test: okutma ve kod yenileme aynı anda gelince yalnızca biri kabul edilir.
+- [ ] Test: okutma ve bilet iptali aynı anda gelince yalnızca biri kabul edilir.
+- [ ] Test: istek kilidi beklerken yetki alınır, etkinlik biter, iptal edilir ya da kaldırılırsa okutma yapılmaz.
+- [ ] Test: token da kısa kod da kabul edilir; kısa kod küçük harfle, boşluklu ve tireli çalışır.
+- [ ] Test: okutmanın saati ve okutan kişi kaydedilir; ikinci okutma bunları değiştirmez.
+- [ ] Test: başka etkinliğin biletinde ad ve etkinlik cevapta yoktur; bilet kodu adreste ve hata metninde yoktur.
+- [ ] Kanıt: bilet okutulurken sunucunun çıktısında bilet kodu yoktur.
+- [ ] Test: her sonuçta renk, simge ve yazı vardır; "Sıradaki" boş ve yazmaya hazır alan getirir; çift basış tek istek gönderir.
+- [ ] Test: kopan, cevapsız kalan ve bozuk cevapta gri sonuç çıkar, sonraki bilet beklemeden okutulur; yeniden denenince "zaten kullanıldı" ve ad yazar.
+- [ ] Test: sayaçta kayıtlı kişi sayısı yazar ve başka görevlinin okuttukları da yansır.
+- [ ] Test: okutma kapalıyken ne zaman açılacağı ya da neden kapalı olduğu yazar.
+- [ ] Test: her sonuçtan (yeşil, sarı, kırmızı, gri, "Okutma kapalı") ya da yarım yazılmış koddan sonra sayfadan çıkıp linkle, geri ve ileri tuşlarıyla dönünce boş ve hazır alan ve güncel sayaç gelir; eski sonuç hiçbir karede görünmez.
+- [ ] Test: cevap beklenirken çıkılırsa istek bırakılır, dönünce düğme takılı kalmaz ve geç gelen cevap çıkmaz.
+- [ ] Test: telefon kilitlenip açılınca ya da başka uygulamadan dönünce sonuç kalır; tarayıcı sayfayı başka siteye geçilirken saklarsa sonuç önce silinir.
+- [ ] Test: okutma kapalıyken açılan sayfaya, okutma açıldıktan sonra geri tuşuyla dönülünce kod alanı gelir.
+- [ ] Test: form açıkken ilk bilet okutulursa yazılanlar kaybolmaz, saat değiştirilemez, kalanı kaydedilir.
 - [ ] Test: ilk okutma ve saat değişikliği aynı anda gelince yalnızca biri kabul edilir.
 - [ ] Test: başka etkinliğin bileti kullanılmış sayılmaz; iptal edilmiş ve geçersiz kod doğru sonucu verir.
 - [ ] Test: yetkisiz kişi okutamaz; 2 saatten erken ve bitişten sonra okutulamaz.
 - [ ] Test: kaldırılan etkinliğin bileti okutulamaz; okutma ve kaldırma aynı anda gelince de etkinlik kaldırılmış kalır.
 - [ ] Test: kullanılmış bilet iptal edilemez ve kodu yenilenemez; ilk okutmadan sonra saat kilitlidir.
-- [ ] Test: katılımcı listesi e-posta içermez ve başka kulübe açılmaz.
+- [ ] Test: katılımcı listesi e-posta, token ve kısa kod içermez; başka kulübe, yöneticiye ve öğrenciye açılmaz.
+- [ ] Test: liste Türkçe alfabe sırasındadır, iptal edilen bileti göstermez; biten ve iptal edilen etkinlikte açılır, kaldırılanda açılmaz.
+- [ ] Kanıt: "Bilet okut" sayfası ve bütün sonuçları, katılımcı listesi ve saatleri kilitli formun telefon ve bilgisayar boyunda ekran görüntüleri.
 - [ ] Sen: aynı kodu iki kez girer, "zaten kullanıldı" ve geçen süreyi görürsün.
 
 #### 4.2 Kamera ve `test` adresi

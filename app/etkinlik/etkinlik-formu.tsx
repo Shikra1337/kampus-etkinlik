@@ -18,7 +18,7 @@ import { Button } from "../../tasarim/ui/button.tsx";
 import { Input } from "../../tasarim/ui/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../../tasarim/ui/radio-group.tsx";
 import { Textarea } from "../../tasarim/ui/textarea.tsx";
-import type { EtkinlikDurumu } from "./eylemler.ts";
+import type { EtkinlikDurumu, Saatler } from "./eylemler.ts";
 
 type YaziAlani = Exclude<keyof Degerler, "sekil" | "renk" | "gorunurluk">;
 
@@ -32,14 +32,22 @@ export function EtkinlikFormu({
   eylem,
   ilk,
   dugme,
+  saatKilitli = false,
 }: {
   eylem: (onceki: EtkinlikDurumu, form: FormData) => Promise<EtkinlikDurumu>;
   ilk: Degerler;
   dugme: string;
+  /** İlk bilet okutulduysa saatler görünür ama değiştirilemez. */
+  saatKilitli?: boolean;
 }) {
+  // Form açıkken ilk bilet okutulduysa geçerli saatler sunucudan gelir. Yazılan diğer bilgiler durur.
+  const [gelenSaatler, setGelenSaatler] = useState<Saatler>();
+  const kilitliSaatler = gelenSaatler ?? (saatKilitli ? { baslangic: ilk.baslangic, bitis: ilk.bitis } : undefined);
   const [durum, gonder, bekliyor] = useActionState(async (onceki: EtkinlikDurumu, gonderilen: FormData) => {
     try {
-      return await eylem(onceki, gonderilen);
+      const yeni = await eylem(onceki, gonderilen);
+      if (yeni.kilitliSaatler) setGelenSaatler(yeni.kilitliSaatler);
+      return yeni;
     } catch (hata) {
       // "Bulunamadı" ve yönlendirme Next'in işidir. Kalanı bağlantı ya da sunucu hatasıdır:
       // yakalanmasa hata sayfası açılır, yazılanlar kaybolurdu.
@@ -47,7 +55,8 @@ export function EtkinlikFormu({
       return { hata: "Bağlantı kurulamadı, kaydedilmedi. Yazdıkların burada duruyor, yeniden dene." };
     }
   }, {});
-  const [deger, setDeger] = useState(ilk);
+  const [yazilan, setDeger] = useState(ilk);
+  const deger = { ...yazilan, ...kilitliSaatler };
   const degistir = (yeni: Partial<Degerler>) => setDeger((eski) => ({ ...eski, ...yeni }));
   // Next önceki sayfaları gizleyip saklar, sabit kimlik oradaki formla çakışırdı.
   const kimlik = useId();
@@ -72,6 +81,18 @@ export function EtkinlikFormu({
     // Telefonda afiş üstte sabit durur, kutu onun altında kalmasın.
     className: "scroll-mt-60 md:scroll-mt-8",
   });
+
+  /** Kapalı kutunun değeri formla gitmez, yanındaki gizli kutu gönderir. */
+  const saatKutusu = (ad: keyof Saatler) =>
+    kilitliSaatler ? (
+      <>
+        <Input {...kutu(ad)} type="datetime-local" disabled className="bg-muted text-muted-foreground" />
+        <input type="hidden" name={ad} value={kilitliSaatler[ad]} />
+      </>
+    ) : (
+      <Input {...kutu(ad)} type="datetime-local" />
+    );
+  const saatBilgisi = kilitliSaatler ? "İlk bilet okutuldu, saat artık değiştirilemez." : "Türkiye saatiyle.";
 
   return (
     <form
@@ -98,11 +119,11 @@ export function EtkinlikFormu({
           <Input {...kutu("baslik")} autoComplete="off" />
         </Alan>
         <div className="grid gap-6 lg:grid-cols-2">
-          <Alan id={`${kimlik}-baslangic`} etiket="Başlangıç" hata={hatalar.baslangic} bilgi="Türkiye saatiyle.">
-            <Input {...kutu("baslangic")} type="datetime-local" />
+          <Alan id={`${kimlik}-baslangic`} etiket="Başlangıç" hata={hatalar.baslangic} bilgi={saatBilgisi}>
+            {saatKutusu("baslangic")}
           </Alan>
-          <Alan id={`${kimlik}-bitis`} etiket="Bitiş" hata={hatalar.bitis} bilgi="Türkiye saatiyle.">
-            <Input {...kutu("bitis")} type="datetime-local" />
+          <Alan id={`${kimlik}-bitis`} etiket="Bitiş" hata={hatalar.bitis} bilgi={saatBilgisi}>
+            {saatKutusu("bitis")}
           </Alan>
         </div>
         <Alan id={`${kimlik}-yer`} etiket="Yer" hata={hatalar.yer} bilgi={`En fazla ${YER_SINIRI} karakter.`}>

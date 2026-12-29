@@ -132,6 +132,21 @@ Kapı hızlı akar ve kod basit kalır. Bedeli: görevli adın uyuşmadığını
 **Çevrimdışı okutma yok.**
 Bağlantısız iki telefon aynı bileti kabul edebilirdi. Bağlantı yoksa "kontrol edilemedi" demek daha dürüst.
 
+**Okutma ayrı bir adrestir (Server Action değil).**
+Next sunucu işlemlerini sıraya koyar: biri cevapsız kalırsa sonraki bilet de beklerdi. Ayrı adreste cevapsız istek 10 saniyede bırakılır, sıradaki kişi beklemez.
+
+**"Zaten kullanıldı" sonucunda ad da yazar.**
+İnternet yavaşken "Geçerli" cevabı kaybolabilir. Görevli yeniden okutunca adı ancak burada görür.
+
+**Tanınmayan her cevap "Bağlantı yok" sayılır.**
+Kampüs Wi-Fi'ının giriş sayfası da isteğe cevap verebilir. Yalnızca bilinen sonuçlara güvenilir, gerisi "geçerli" sanılamaz.
+
+**Sayaç kontenjanı değil kayıtlı kişi sayısını gösterir.**
+Görevlinin merak ettiği daha kaç kişinin geleceğidir. 200 kişilik salona 50 kişi kaydolduysa 32 / 200 yanıltırdı.
+
+**Katılımcı listesini yönetici açamaz.**
+Yöneticinin kapıda işi yok. Adları ne kadar az kişi görürse o kadar iyi.
+
 ## Linkli etkinlik ve demo
 
 **Linkli etkinlik ayrı, rastgele bir kod kullanır.**

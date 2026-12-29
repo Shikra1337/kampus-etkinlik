@@ -171,6 +171,22 @@ test("dokunulan her şey en az 44px, /tasarim linki hiçbir sayfada yok", async 
   }
   await expect(page.getByRole("region", { name: "Değişiklik" })).toBeVisible();
   await expect(page.getByRole("button")).toHaveText(["Kodu yenile", "Kaydı iptal et"]);
+
+  // Kapı: okutma kapalıyken, açıkken ve uzun adlı sonuçta. Kod dar telefonda da kutuya sığar.
+  await kontrol(`/etkinlik/${taslak.id}/okut`);
+  await expect(page.getByRole("heading", { name: "Okutma kapalı" })).toBeVisible();
+  const saat = 60 * 60_000;
+  await t.db.update(event).set({ startsAt: new Date(Date.now() + saat), endsAt: new Date(Date.now() + 2 * saat) }).where(eq(event.id, taslak.id));
+  await kontrol(`/etkinlik/${taslak.id}/okut`);
+  const alan = page.getByLabel("Bilet kodu");
+  await alan.fill("WWWW WWWW");
+  expect(await alan.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await alan.fill(bilet.shortCode);
+  await page.getByRole("button", { name: "Kontrol et" }).click();
+  await expect(page.getByRole("heading", { name: "Geçerli" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sıradaki" })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  for (const sayfa of ["katilimcilar", "duzenle"]) await kontrol(`/etkinlik/${taslak.id}/${sayfa}`);
 });
 
 test("/tasarim arama motorlarına kapalıdır, diğer sayfalar değildir", async ({ page }) => {
