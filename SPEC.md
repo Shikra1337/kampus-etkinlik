@@ -758,7 +758,7 @@ Bilet sahibinin göreceği yazı 3.2'de, kaldırılan etkinliğin biletinin okut
 - Giriş ayarları Vercel'de yalnızca bu branch'e verilir, diğer önizlemelerde giriş kapalı kalır. Derlemedeki kontrol, ayar eksikse, adres branch'in adresi değilse ya da ayar başka bir önizlemede de varsa derlemeyi durdurur.
 - Geliştirme veritabanını kullanır. Yayının veritabanı, Google gizli anahtarı ve Better Auth anahtarı burada kullanılmaz.
 - Bütün önizlemeler gibi `noindex` taşır.
-- Yeni bir adımın oraya nasıl gönderileceği [README](README.md)'dedir. GitHub testi bu branch'te çalışmaz, aynı commit kendi branch'inde test edilir.
+- Yeni bir adımın oraya nasıl gönderileceği [README](README.md)'dedir. GitHub testi bu branch'te çalışmaz, aynı kod kendi branch'inde test edilir.
 
 - [ ] Test: bağlantı yokken "geçerli" sonucu çıkmaz, kamerayla okutulunca da.
 - [ ] Test: kamera izni yokken, kamera bulunamayınca ve açılamayınca kod alanı ve nedeni görünür.
